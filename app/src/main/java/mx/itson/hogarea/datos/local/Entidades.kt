@@ -1,0 +1,182 @@
+package mx.itson.hogarea.datos.local
+
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+import mx.itson.hogarea.datos.Estado
+import java.time.LocalDate
+
+@Entity(tableName = "usuarios", indices = [Index(value = ["correo"], unique = true)])
+data class UsuarioEntidad(
+    @PrimaryKey(autoGenerate = true) val id: Int = 0,
+    val nombre: String,
+    val correo: String,                 // siempre en minúsculas
+    val contrasena: String,             // SHA-256 de la contraseña, nunca el texto
+    val genero: String = "",
+    val nacimiento: LocalDate? = null,
+)
+
+@Entity(
+    tableName = "hogares",
+    foreignKeys = [ForeignKey(entity = UsuarioEntidad::class, parentColumns = ["id"], childColumns = ["creadorId"])],
+    indices = [Index(value = ["codigo"], unique = true), Index("creadorId")],
+)
+data class HogarEntidad(
+    @PrimaryKey(autoGenerate = true) val id: Int = 0,
+    val nombre: String,
+    val creadorId: Int,
+    val codigo: String,
+    val codigoVence: LocalDate,
+    val miembrosPuedenEditar: Boolean,
+    val icono: Int = 0,
+    val color: Int = 0,
+)
+
+@Entity(
+    tableName = "miembros",
+    foreignKeys = [
+        ForeignKey(entity = HogarEntidad::class, parentColumns = ["id"], childColumns = ["hogarId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = UsuarioEntidad::class, parentColumns = ["id"], childColumns = ["usuarioId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index(value = ["hogarId", "usuarioId"], unique = true), Index("usuarioId")],
+)
+data class MiembroEntidad(
+    @PrimaryKey(autoGenerate = true) val id: Int = 0,
+    val hogarId: Int,
+    val usuarioId: Int,
+    val rol: String = "Roomie",
+    val unidoEl: LocalDate = LocalDate.now(),
+)
+
+@Entity(
+    tableName = "habitaciones",
+    foreignKeys = [ForeignKey(entity = HogarEntidad::class, parentColumns = ["id"], childColumns = ["hogarId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("hogarId")],
+)
+data class HabitacionEntidad(
+    @PrimaryKey(autoGenerate = true) val id: Int = 0,
+    val hogarId: Int,
+    val nombre: String,
+    val icono: Int,
+    val color: Int,
+    val predeterminadas: List<String>,
+)
+
+@Entity(
+    tableName = "tareas",
+    foreignKeys = [ForeignKey(entity = HogarEntidad::class, parentColumns = ["id"], childColumns = ["hogarId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("hogarId")],
+)
+data class TareaEntidad(
+    @PrimaryKey(autoGenerate = true) val id: Int = 0,
+    val hogarId: Int,
+    val nombre: String,
+    val subtitulo: String,
+    val dia: String,
+    val habitacion: String,
+    val estado: Estado = Estado.PENDIENTE,
+    val descripcion: String = "",
+    val recurrencia: String = "Semanal",
+    val reparto: String = "Solo una persona",
+    val tipo: String = "Manual",
+    val dias: Set<Int> = emptySet(),
+    val fecha: LocalDate? = null,
+    val pausadaHasta: LocalDate? = null,
+)
+
+@Entity(
+    tableName = "asignaciones",
+    primaryKeys = ["tareaId", "usuarioId"],
+    foreignKeys = [
+        ForeignKey(entity = TareaEntidad::class, parentColumns = ["id"], childColumns = ["tareaId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = UsuarioEntidad::class, parentColumns = ["id"], childColumns = ["usuarioId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("usuarioId")],
+)
+data class AsignacionEntidad(val tareaId: Int, val usuarioId: Int, val orden: Int)
+
+@Entity(
+    tableName = "puntos",
+    foreignKeys = [ForeignKey(entity = UsuarioEntidad::class, parentColumns = ["id"], childColumns = ["usuarioId"], onDelete = ForeignKey.CASCADE)],
+)
+data class PuntosEntidad(
+    @PrimaryKey val usuarioId: Int,
+    val ganados: Int = 0,
+    val disponibles: Int = 0,
+    val completadas: Int = 0,
+)
+
+@Entity(
+    tableName = "recompensas",
+    foreignKeys = [ForeignKey(entity = HogarEntidad::class, parentColumns = ["id"], childColumns = ["hogarId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("hogarId")],
+)
+data class RecompensaEntidad(
+    @PrimaryKey(autoGenerate = true) val id: Int = 0,
+    val hogarId: Int,
+    val nombre: String,
+    val costo: Int,
+)
+
+@Entity(
+    tableName = "canjes",
+    foreignKeys = [ForeignKey(entity = UsuarioEntidad::class, parentColumns = ["id"], childColumns = ["usuarioId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("usuarioId")],
+)
+data class CanjeEntidad(
+    @PrimaryKey(autoGenerate = true) val id: Int = 0,
+    val usuarioId: Int,
+    val recompensa: String,
+    val costo: Int,
+    val fecha: LocalDate = LocalDate.now(),
+)
+
+@Entity(
+    tableName = "historial",
+    foreignKeys = [ForeignKey(entity = HogarEntidad::class, parentColumns = ["id"], childColumns = ["hogarId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("hogarId")],
+)
+data class CompletadaEntidad(
+    @PrimaryKey(autoGenerate = true) val id: Int = 0,
+    val hogarId: Int,
+    val tarea: String,
+    val detalle: String,
+    val quienes: List<Int>,
+    val puntos: Int,
+    val fecha: LocalDate = LocalDate.now(),
+)
+
+@Entity(
+    tableName = "notificaciones",
+    foreignKeys = [ForeignKey(entity = UsuarioEntidad::class, parentColumns = ["id"], childColumns = ["usuarioId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("usuarioId")],
+)
+data class NotificacionEntidad(
+    @PrimaryKey(autoGenerate = true) val id: Int = 0,
+    val usuarioId: Int,                 // para quién es
+    val titulo: String,
+    val detalle: String,
+    val hora: String,
+    val fecha: LocalDate = LocalDate.now(),
+)
+
+@Entity(
+    tableName = "reconocimientos",
+    foreignKeys = [ForeignKey(entity = UsuarioEntidad::class, parentColumns = ["id"], childColumns = ["usuarioId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("usuarioId")],
+)
+data class ReconocimientoEntidad(
+    @PrimaryKey(autoGenerate = true) val id: Int = 0,
+    val titulo: String,
+    val usuarioId: Int,
+    val motivo: String,
+)
+
+@Entity(tableName = "sesion")
+data class SesionEntidad(
+    @PrimaryKey val id: Int = 1,
+    val usuarioId: Int? = null,
+    val hogarActivoId: Int? = null,
+    val temaOscuro: Boolean? = null,    // null = seguir el modo del celular
+)

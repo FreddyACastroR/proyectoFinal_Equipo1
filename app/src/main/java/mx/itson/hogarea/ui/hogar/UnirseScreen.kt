@@ -37,8 +37,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import mx.itson.hogarea.datos.DatosMuestra
-import mx.itson.hogarea.datos.Persona
+import mx.itson.hogarea.datos.Repositorio
+import mx.itson.hogarea.datos.local.DatosIniciales
 import mx.itson.hogarea.ui.componentes.Avatar
 import mx.itson.hogarea.ui.componentes.BarraSuperior
 import mx.itson.hogarea.ui.theme.Exito
@@ -50,10 +50,9 @@ import mx.itson.hogarea.ui.theme.LocalTema
 @Composable
 fun UnirseScreen(onAtras: () -> Unit, onUnirme: () -> Unit) {
     val cs = MaterialTheme.colorScheme
-    val hogar = DatosMuestra.depaObregon
+    val hogar = Repositorio.hogar(DatosIniciales.DEPA_OBREGON)
     var codigo by rememberSaveable { mutableStateOf(hogar.codigo) }
     val valido = codigo.trim() == hogar.codigo
-    // 04e: un código completo que no es el de Depa Obregón
     val error = codigo.length >= hogar.codigo.length && !valido
 
     Scaffold(
@@ -124,7 +123,7 @@ fun UnirseScreen(onAtras: () -> Unit, onUnirme: () -> Unit) {
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            listOf(Persona.ANGEL, Persona.RUBEN, Persona.ANDRE).forEach { Avatar(it) }
+                            hogar.miembros.take(3).forEach { Avatar(it) }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Filled.Visibility, contentDescription = null, modifier = Modifier.size(18.dp), tint = cs.onSurfaceVariant)

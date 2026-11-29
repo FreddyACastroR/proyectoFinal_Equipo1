@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import mx.itson.hogarea.datos.Repositorio
 import mx.itson.hogarea.ui.navegacion.NavGraph
 import mx.itson.hogarea.ui.theme.FondoHogarea
 import mx.itson.hogarea.ui.theme.HogareaTheme
@@ -22,7 +23,7 @@ class MainActivity : ComponentActivity() {
             val oscuro = preferencia ?: isSystemInDarkTheme()
             HogareaTheme(oscuro = oscuro, onCambiarTema = { preferencia = it }) {
                 FondoHogarea {
-                    NavGraph()
+                    if (Repositorio.listo) NavGraph()
                 }
             }
         }

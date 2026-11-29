@@ -53,7 +53,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import mx.itson.hogarea.R
-import mx.itson.hogarea.datos.DatosMuestra
+import mx.itson.hogarea.datos.Repositorio
 import mx.itson.hogarea.ui.theme.Exito
 import mx.itson.hogarea.ui.theme.ExitoOscuro
 import mx.itson.hogarea.ui.theme.FondoHogarea
@@ -62,8 +62,7 @@ import mx.itson.hogarea.ui.theme.LocalTema
 
 internal val meses = listOf("Octubre 2026", "Septiembre 2026", "Agosto 2026")
 
-// 09 · Pestaña "Por hogar"
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class) // SegmentedButton y FlowRow
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun PorHogar(modifier: Modifier = Modifier) {
     val cs = MaterialTheme.colorScheme
@@ -77,13 +76,11 @@ fun PorHogar(modifier: Modifier = Modifier) {
     Column(
         modifier
             .verticalScroll(rememberScrollState())
-            // 7.1 · Margen a los lados y también abajo, para que nada toque la barra inferior
             .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        // FlowRow: con la letra más grande los dos filtros bajan de renglón en vez de cortarse
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Filtro(Icons.Filled.Home, hogar, DatosMuestra.hogares.map { it.nombre }) { hogar = it }
+            Filtro(Icons.Filled.Home, hogar, Repositorio.hogares.map { it.nombre }) { hogar = it }
             Filtro(Icons.Filled.CalendarMonth, mes, meses) { mes = it }
         }
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -136,7 +133,6 @@ private val noRealizadas = listOf(
     "Lavar los trastes" to "Ángel · mar 13 oct",
 )
 
-// Botón de filtro con menú: hogar y mes
 @Composable
 internal fun Filtro(icono: ImageVector, valor: String, opciones: List<String>, onElegir: (String) -> Unit) {
     var abierto by remember { mutableStateOf(false) }
@@ -165,8 +161,6 @@ internal fun Filtro(icono: ImageVector, valor: String, opciones: List<String>, o
 @Composable
 internal fun Indicador(valor: String, texto: String, color: Color, modifier: Modifier = Modifier) {
     Card(modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-        // 7.1 · Más aire arriba y abajo. A los lados 10 dp y etiqueta de 12 sp, para que
-        // "Cumplimiento" y "Completadas" quepan en un renglón en un celular de 360 dp.
         Column(Modifier.padding(horizontal = 10.dp, vertical = 16.dp)) {
             Text(valor, style = MaterialTheme.typography.headlineSmall, color = color)
             Text(

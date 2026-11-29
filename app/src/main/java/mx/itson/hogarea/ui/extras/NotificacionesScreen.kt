@@ -37,8 +37,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import mx.itson.hogarea.datos.DatosMuestra
 import mx.itson.hogarea.datos.Notificacion
+import mx.itson.hogarea.datos.Repositorio
 import mx.itson.hogarea.ui.componentes.BarraSuperior
 import mx.itson.hogarea.ui.theme.EnExitoContenedor
 import mx.itson.hogarea.ui.theme.ExitoContenedor
@@ -47,13 +47,11 @@ import mx.itson.hogarea.ui.theme.FondoHogarea
 import mx.itson.hogarea.ui.theme.HogareaTheme
 import mx.itson.hogarea.ui.theme.LocalTema
 
-// 13 · Notificaciones (se abre con la campana de Mis tareas)
 @Composable
 fun NotificacionesScreen(onAtras: () -> Unit) {
     val cs = MaterialTheme.colorScheme
-    val grupos = DatosMuestra.notificaciones.groupBy { it.cuando } // "Hoy" y "Ayer"
+    val grupos = Repositorio.notificaciones.groupBy { it.cuando }
 
-    // 13b · Desde Android 13 hay que pedir permiso antes de mostrar notificaciones
     val contexto = LocalContext.current
     val pedirPermiso = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { concedido ->
         if (concedido) mostrarRecordatorio(contexto)
@@ -106,7 +104,6 @@ fun NotificacionesScreen(onAtras: () -> Unit) {
 private fun FilaNotificacion(n: Notificacion) {
     val cs = MaterialTheme.colorScheme
     val oscuro = LocalTema.current.oscuro
-    // El ícono y su color dependen de qué avisa la notificación
     val (icono: ImageVector, fondo: Color, color: Color) = when {
         n.titulo.startsWith("Te toca") -> Triple(Icons.Filled.Checklist, cs.primaryContainer, cs.onPrimaryContainer)
         n.titulo.startsWith("Recordatorio") -> Triple(Icons.Filled.Alarm, cs.tertiaryContainer, cs.onTertiaryContainer)

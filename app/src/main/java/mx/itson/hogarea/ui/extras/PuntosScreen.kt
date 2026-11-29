@@ -47,7 +47,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import mx.itson.hogarea.datos.DatosMuestra
+import mx.itson.hogarea.datos.Recompensa
+import mx.itson.hogarea.datos.Reconocimiento
+import mx.itson.hogarea.datos.Repositorio
 import mx.itson.hogarea.datos.Sesion
 import mx.itson.hogarea.datos.esAdmin
 import mx.itson.hogarea.ui.componentes.Avatar
@@ -55,19 +57,18 @@ import mx.itson.hogarea.ui.componentes.BarraSuperior
 import mx.itson.hogarea.ui.theme.FondoHogarea
 import mx.itson.hogarea.ui.theme.HogareaTheme
 
-// 12 · Puntos y recompensas (se abre desde el chip de puntos del Perfil)
 @Composable
 fun PuntosScreen(onAtras: () -> Unit, onHistorial: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val yo = Sesion.usuario
     val hogar = Sesion.hogarActivo
-    // Ganados: lo que sumaste en el mes y ordena el podio. Disponibles: lo que puedes gastar.
-    val ganados = DatosMuestra.puntos.firstOrNull { it.first == yo }?.second ?: 0
-    val disponibles = DatosMuestra.disponibles[yo] ?: 0
-    // La recompensa más barata que todavía no alcanzas
-    val siguiente = DatosMuestra.recompensas.filter { it.second > disponibles }.minByOrNull { it.second }
-    val misCanjes = DatosMuestra.canjes.filter { it.first == yo }
-    var porCanjear by remember { mutableStateOf<Pair<String, Int>?>(null) } // 12b
+    val ganados = Repositorio.ganados(yo)
+    val disponibles = Repositorio.disponibles(yo)
+    val podio = Repositorio.podio(hogar)
+    val recompensas = Repositorio.recompensas(hogar)
+    val siguiente = recompensas.filter { it.costo > disponibles }.minByOrNull { it.costo }
+    val misCanjes = Repositorio.canjesDe(yo)
+    var porCanjear by remember { mutableStateOf<Recompensa?>(null) } // 12b
     var nuevaAbierta by remember { mutableStateOf(false) }                  // 12d
 
     Scaffold(
@@ -82,7 +83,6 @@ fun PuntosScreen(onAtras: () -> Unit, onHistorial: () -> Unit) {
                 .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Mis puntos y el avance hacia la siguiente recompensa
             Card(
                 Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = cs.tertiaryContainer, contentColor = cs.onTertiaryContainer),
@@ -99,13 +99,13 @@ fun PuntosScreen(onAtras: () -> Unit, onHistorial: () -> Unit) {
                     )
                     if (siguiente != null) {
                         LinearProgressIndicator(
-                            progress = { (disponibles / siguiente.second.toFloat()).coerceIn(0f, 1f) },
+                            progress = { (disponibles / siguiente.costo.toFloat()).coerceIn(0f, 1f) },
                             modifier = Modifier.fillMaxWidth().height(8.dp),
                             color = cs.tertiary,
                             trackColor = cs.surfaceContainerLowest,
                         )
                         Text(
-                            "Te faltan ${siguiente.second - disponibles} puntos para «${siguiente.first}».",
+                            "Te faltan ${siguiente.costo - disponibles} puntos para «${siguiente.nombre}».",
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     } else {
@@ -123,12 +123,11 @@ fun PuntosScreen(onAtras: () -> Unit, onHistorial: () -> Unit) {
                 )
             }
 
-            // 6.2 · Trofeos para los tres primeros
             Titulo("Podio de octubre")
-            Podio(DatosMuestra.puntos.take(3))
-            if (DatosMuestra.puntos.size > 3) {
+            Podio(podio.take(3))
+            if (podio.size > 3) {
                 Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerLow)) {
-                    DatosMuestra.puntos.drop(3).forEachIndexed { i, (persona, puntos) ->
+                    podio.drop(3).forEachIndexed { i, (persona, puntos) ->
                         ListItem(
                             headlineContent = {
                                 Text(
@@ -149,11 +148,12 @@ fun PuntosScreen(onAtras: () -> Unit, onHistorial: () -> Unit) {
                 }
             }
 
-            // 6.2 · Reconocimientos del mes
             Titulo("Reconocimientos del mes")
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerLow)) {
-                val (masActiva, hechas) = DatosMuestra.completadasDelMes.maxBy { it.second }
-                val todos = listOf(Triple("Más tareas completadas", masActiva, "$hechas tareas")) + DatosMuestra.reconocimientos
+                val masActiva = hogar.miembros.maxByOrNull { Repositorio.completadasDelMes(it) }
+                val todos = listOfNotNull(
+                    masActiva?.let { Reconocimiento("Más tareas completadas", it, "${Repositorio.completadasDelMes(it)} tareas") },
+                ) + Repositorio.reconocimientos(hogar)
                 todos.forEach { (titulo, persona, motivo) ->
                     ListItem(
                         headlineContent = { Text(titulo) },
@@ -167,7 +167,6 @@ fun PuntosScreen(onAtras: () -> Unit, onHistorial: () -> Unit) {
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Titulo("Recompensas del hogar", Modifier.weight(1f))
-                // Solo quien administra el hogar crea recompensas
                 if (esAdmin(hogar)) {
                     TextButton(onClick = { nuevaAbierta = true }) {
                         Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -177,7 +176,7 @@ fun PuntosScreen(onAtras: () -> Unit, onHistorial: () -> Unit) {
                 }
             }
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerLow)) {
-                DatosMuestra.recompensas.forEach { recompensa ->
+                recompensas.forEach { recompensa ->
                     val (nombre, costo) = recompensa
                     ListItem(
                         headlineContent = { Text(nombre) },
@@ -193,7 +192,6 @@ fun PuntosScreen(onAtras: () -> Unit, onHistorial: () -> Unit) {
                 }
             }
 
-            // 12c · Lo que ya canjeaste
             if (misCanjes.isNotEmpty()) {
                 Titulo("Mis canjes")
                 Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerLow)) {
@@ -216,15 +214,14 @@ fun PuntosScreen(onAtras: () -> Unit, onHistorial: () -> Unit) {
         }
     }
 
-    // 12b · Confirmar el canje
     porCanjear?.let { recompensa ->
         AlertDialog(
             onDismissRequest = { porCanjear = null },
-            title = { Text("¿Canjear «${recompensa.first}»?") },
-            text = { Text("Se descuentan ${recompensa.second} puntos. Te quedan ${disponibles - recompensa.second}.") },
+            title = { Text("¿Canjear «${recompensa.nombre}»?") },
+            text = { Text("Se descuentan ${recompensa.costo} puntos. Te quedan ${disponibles - recompensa.costo}.") },
             confirmButton = {
                 TextButton(onClick = {
-                    DatosMuestra.canjear(yo, recompensa)
+                    Repositorio.canjear(yo, recompensa)
                     porCanjear = null
                 }) { Text("Canjear") }
             },
@@ -232,7 +229,6 @@ fun PuntosScreen(onAtras: () -> Unit, onHistorial: () -> Unit) {
         )
     }
 
-    // 12d · Nueva recompensa (solo administrador)
     if (nuevaAbierta) {
         var nombre by remember { mutableStateOf("") }
         var costo by remember { mutableStateOf("") }
@@ -260,7 +256,7 @@ fun PuntosScreen(onAtras: () -> Unit, onHistorial: () -> Unit) {
             confirmButton = {
                 TextButton(
                     onClick = {
-                        DatosMuestra.recompensas.add(nombre.trim() to (puntos ?: 0))
+                        Repositorio.agregarRecompensa(hogar, nombre.trim(), puntos ?: 0)
                         nuevaAbierta = false
                     },
                     enabled = nombre.isNotBlank() && puntos != null && puntos > 0,

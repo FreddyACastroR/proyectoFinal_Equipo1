@@ -25,6 +25,7 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.TextButton
+import mx.itson.hogarea.datos.Repositorio
 import mx.itson.hogarea.datos.Sesion
 import mx.itson.hogarea.datos.iconosHogar
 import androidx.compose.material3.Card
@@ -48,7 +49,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import mx.itson.hogarea.datos.DatosMuestra
 import mx.itson.hogarea.datos.Persona
 import mx.itson.hogarea.ui.componentes.Avatar
 import mx.itson.hogarea.ui.componentes.BarraInferior
@@ -93,7 +93,7 @@ fun HogarMiembroScreen(onIrPestana: (String) -> Unit, onSalir: () -> Unit) {
                         border = null,
                     )
                     DropdownMenu(expanded = menuAbierto, onDismissRequest = { menuAbierto = false }) {
-                        DatosMuestra.hogares.filter { yo in it.miembros }.forEach { h ->
+                        Repositorio.hogares.forEach { h ->
                             DropdownMenuItem(
                                 text = { Text(h.nombre) },
                                 onClick = {
@@ -124,7 +124,7 @@ fun HogarMiembroScreen(onIrPestana: (String) -> Unit, onSalir: () -> Unit) {
                     colors = sinFondo,
                 )
                 ListItem(
-                    headlineContent = { Text("Tu rol: ${DatosMuestra.rolDe(hogar, yo)}") },
+                    headlineContent = { Text("Tu rol: ${Repositorio.rolDe(hogar, yo)}") },
                     supportingContent = {
                         Text(
                             if (hogar.miembrosPuedenEditar) "Ver, crear y editar tareas, y completar las tuyas"
@@ -139,7 +139,7 @@ fun HogarMiembroScreen(onIrPestana: (String) -> Unit, onSalir: () -> Unit) {
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerLow)) {
                 hogar.miembros.forEach { persona ->
                     val nombre = persona.nombre.substringBefore(" ")
-                    val rol = DatosMuestra.rolDe(hogar, persona)
+                    val rol = Repositorio.rolDe(hogar, persona)
                     ListItem(
                         headlineContent = { Text(if (persona == yo) "$nombre (tú)" else nombre) },
                         supportingContent = { Text(if (persona == hogar.creador) "$rol · Administra el hogar" else "$rol · Miembro") },
@@ -170,7 +170,7 @@ fun HogarMiembroScreen(onIrPestana: (String) -> Unit, onSalir: () -> Unit) {
             confirmButton = {
                 TextButton(onClick = {
                     confirmarSalir = false
-                    DatosMuestra.quitarDelHogar(hogar, yo)
+                    Repositorio.quitarDelHogar(hogar, yo)
                     onSalir()
                 }) { Text("Salir", color = cs.error) }
             },

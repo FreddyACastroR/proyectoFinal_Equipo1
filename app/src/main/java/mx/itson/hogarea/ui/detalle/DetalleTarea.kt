@@ -5,8 +5,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import mx.itson.hogarea.datos.DatosMuestra
 import mx.itson.hogarea.datos.Estado
+import mx.itson.hogarea.datos.Repositorio
 import mx.itson.hogarea.datos.Sesion
 import mx.itson.hogarea.datos.esAdmin
 import mx.itson.hogarea.datos.puedeEditarTareas
@@ -16,13 +16,11 @@ import java.util.Locale
 
 private val formatoPausa = DateTimeFormatter.ofPattern("EEE d MMM", Locale("es", "MX"))
 
-// 07c · Junta el detalle con sus dos hojas (pausar y eliminar con huella)
-// y cambia la tarea en los datos de muestra. La lista de 05 se actualiza sola.
 @Composable
 fun DetalleTarea(id: Int, puedeEditar: Boolean, onAtras: () -> Unit, onEditar: () -> Unit) {
-    var hoja by remember { mutableStateOf<String?>(null) } // "pausar", "eliminar" o null
-    val tarea = DatosMuestra.tareas.firstOrNull { it.id == id } ?: return
-    val hogar = DatosMuestra.hogar(tarea.hogar)
+    var hoja by remember { mutableStateOf<String?>(null) }
+    val tarea = Repositorio.tarea(id) ?: return
+    val hogar = Repositorio.hogar(tarea.hogarId)
     val editable = puedeEditar && puedeEditarTareas(hogar)
     val puedeCompletar = esAdmin(hogar) || Sesion.usuario in tarea.asignados
 
@@ -35,7 +33,7 @@ fun DetalleTarea(id: Int, puedeEditar: Boolean, onAtras: () -> Unit, onEditar: (
         onPausar = { hoja = "pausar" },
         onEliminar = { hoja = "eliminar" },
         onCompletar = {
-            DatosMuestra.cambiarEstado(id, Estado.COMPLETADA)
+            Repositorio.cambiarEstado(id, Estado.COMPLETADA)
             onAtras()
         },
     )
@@ -45,7 +43,7 @@ fun DetalleTarea(id: Int, puedeEditar: Boolean, onAtras: () -> Unit, onEditar: (
             tarea = tarea,
             onCancelar = { hoja = null },
             onPausar = { hasta ->
-                DatosMuestra.guardarTarea(
+                Repositorio.guardarTarea(
                     tarea.copy(
                         estado = Estado.PAUSADA,
                         pausadaHasta = hasta,
@@ -63,7 +61,7 @@ fun DetalleTarea(id: Int, puedeEditar: Boolean, onAtras: () -> Unit, onEditar: (
             onSensor = {
                 hoja = null
                 onAtras()
-                DatosMuestra.tareas.removeAll { it.id == id }
+                Repositorio.eliminarTarea(id)
             },
         )
     }

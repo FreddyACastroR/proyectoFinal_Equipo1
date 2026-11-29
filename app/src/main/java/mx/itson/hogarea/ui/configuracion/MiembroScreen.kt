@@ -44,8 +44,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import mx.itson.hogarea.datos.DatosMuestra
 import mx.itson.hogarea.datos.Persona
+import mx.itson.hogarea.datos.Repositorio
 import mx.itson.hogarea.datos.Sesion
 import mx.itson.hogarea.datos.esAdmin
 import mx.itson.hogarea.datos.rolesFamiliares
@@ -60,8 +60,8 @@ fun MiembroScreen(persona: Persona, onAtras: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val administro = esAdmin(hogar)
     val esCreador = persona == hogar.creador
-    val rol = DatosMuestra.rolDe(hogar, persona)
-    val completadas = DatosMuestra.completadasDelMes.firstOrNull { it.first == persona }?.second ?: 0
+    val rol = Repositorio.rolDe(hogar, persona)
+    val completadas = Repositorio.completadasDelMes(persona)
     var cambiarRol by remember { mutableStateOf(false) }   // 08e-b
     var confirmarQuitar by remember { mutableStateOf(false) } // 08k
 
@@ -156,7 +156,7 @@ fun MiembroScreen(persona: Persona, onAtras: () -> Unit) {
             },
             confirmButton = {
                 TextButton(onClick = {
-                    DatosMuestra.cambiarRol(hogar, persona, elegido)
+                    Repositorio.cambiarRol(hogar, persona, elegido)
                     cambiarRol = false
                 }) { Text("Guardar") }
             },
@@ -172,7 +172,7 @@ fun MiembroScreen(persona: Persona, onAtras: () -> Unit) {
             confirmButton = {
                 TextButton(onClick = {
                     confirmarQuitar = false
-                    DatosMuestra.quitarDelHogar(hogar, persona)
+                    Repositorio.quitarDelHogar(hogar, persona)
                     onAtras()
                 }) { Text("Quitar", color = cs.error) }
             },
@@ -199,7 +199,7 @@ private fun Dato(icono: ImageVector, etiqueta: String, valor: String, modifier: 
 @Composable
 private fun MiembroPreview() {
     HogareaTheme(oscuro = false, onCambiarTema = {}) {
-        FondoHogarea { MiembroScreen(persona = Persona.FREDDY, onAtras = {}) }
+        FondoHogarea { MiembroScreen(persona = Repositorio.usuarios.first(), onAtras = {}) }
     }
 }
 
@@ -207,6 +207,6 @@ private fun MiembroPreview() {
 @Composable
 private fun MiembroOscuroPreview() {
     HogareaTheme(oscuro = true, onCambiarTema = {}) {
-        FondoHogarea { MiembroScreen(persona = Persona.FREDDY, onAtras = {}) }
+        FondoHogarea { MiembroScreen(persona = Repositorio.usuarios.first(), onAtras = {}) }
     }
 }

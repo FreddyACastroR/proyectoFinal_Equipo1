@@ -43,8 +43,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import mx.itson.hogarea.datos.DatosMuestra
 import mx.itson.hogarea.datos.Habitacion
+import mx.itson.hogarea.datos.Repositorio
 import mx.itson.hogarea.datos.iconosHabitacion
 import mx.itson.hogarea.ui.componentes.BarraSuperior
 import mx.itson.hogarea.ui.componentes.SelectorIconoColor
@@ -52,8 +52,8 @@ import mx.itson.hogarea.ui.theme.FondoHogarea
 import mx.itson.hogarea.ui.theme.HogareaTheme
 
 @Composable
-fun HabitacionFormScreen(indice: Int?, agregarTarea: Boolean, onAtras: () -> Unit) {
-    val original = remember(indice) { indice?.let { DatosMuestra.habitaciones.getOrNull(it) } }
+fun HabitacionFormScreen(id: Int?, agregarTarea: Boolean, onAtras: () -> Unit) {
+    val original = remember(id) { id?.let { Repositorio.habitacion(it) } }
     val editar = original != null
     val cs = MaterialTheme.colorScheme
     var nombre by rememberSaveable { mutableStateOf(original?.nombre ?: "") }
@@ -73,11 +73,10 @@ fun HabitacionFormScreen(indice: Int?, agregarTarea: Boolean, onAtras: () -> Uni
                 OutlinedButton(onClick = onAtras, modifier = Modifier.weight(1f).height(48.dp)) { Text("Cancelar") }
                 Button(
                     onClick = {
-                        DatosMuestra.guardarHabitacion(
-                            indice = if (editar) indice else null,
-                            habitacion = Habitacion(nombre.trim(), tareas.toList(), icono, color),
+                        Repositorio.guardarHabitacion(
+                            Habitacion(nombre.trim(), tareas.toList(), icono, color, id = original?.id ?: 0, hogarId = original?.hogarId ?: 0),
                         )
-                        onAtras() // regresa a Habitaciones, que ya muestra el cambio
+                        onAtras()
                     },
                     enabled = nombre.isNotBlank(),
                     modifier = Modifier.weight(1f).height(48.dp),
@@ -174,7 +173,7 @@ fun HabitacionFormScreen(indice: Int?, agregarTarea: Boolean, onAtras: () -> Uni
 @Composable
 private fun HabitacionFormPreview() {
     HogareaTheme(oscuro = false, onCambiarTema = {}) {
-        FondoHogarea { HabitacionFormScreen(indice = 0, agregarTarea = false, onAtras = {}) }
+        FondoHogarea { HabitacionFormScreen(id = 1, agregarTarea = false, onAtras = {}) }
     }
 }
 
@@ -182,6 +181,6 @@ private fun HabitacionFormPreview() {
 @Composable
 private fun HabitacionFormOscuroPreview() {
     HogareaTheme(oscuro = true, onCambiarTema = {}) {
-        FondoHogarea { HabitacionFormScreen(indice = null, agregarTarea = false, onAtras = {}) }
+        FondoHogarea { HabitacionFormScreen(id = null, agregarTarea = false, onAtras = {}) }
     }
 }
