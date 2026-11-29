@@ -23,11 +23,11 @@ import mx.itson.hogarea.ui.theme.ExitoContenedorOscuro
 fun Avatar(persona: Persona, modifier: Modifier = Modifier, tamano: Dp = 32.dp) {
     val cs = MaterialTheme.colorScheme
     val oscuro = cs.surface.luminance() < 0.5f
-    val (fondo, texto) = when (persona) {
-        Persona.FREDDY -> cs.primaryContainer to cs.onPrimaryContainer
-        Persona.RUBEN -> cs.tertiaryContainer to cs.onTertiaryContainer
-        Persona.ANGEL -> cs.secondaryContainer to cs.onSecondaryContainer
-        Persona.ANDRE -> if (oscuro) ExitoContenedorOscuro to ExitoContenedor else ExitoContenedor to EnExitoContenedor
+    val (fondo, texto) = when ((persona.id - 1).mod(4)) {
+        0 -> cs.primaryContainer to cs.onPrimaryContainer
+        1 -> cs.tertiaryContainer to cs.onTertiaryContainer
+        2 -> cs.secondaryContainer to cs.onSecondaryContainer
+        else -> if (oscuro) ExitoContenedorOscuro to ExitoContenedor else ExitoContenedor to EnExitoContenedor
     }
     Box(
         modifier = modifier.size(tamano).clip(CircleShape).background(fondo),

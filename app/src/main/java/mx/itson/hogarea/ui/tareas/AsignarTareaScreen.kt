@@ -40,8 +40,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import mx.itson.hogarea.datos.DatosMuestra
 import mx.itson.hogarea.datos.Persona
+import mx.itson.hogarea.datos.Repositorio
 import mx.itson.hogarea.datos.Sesion
 import mx.itson.hogarea.datos.Tarea
 import mx.itson.hogarea.datos.nombresDia
@@ -55,13 +55,13 @@ import java.util.Locale
 
 private val formatoFecha = DateTimeFormatter.ofPattern("EEE d MMM", Locale("es", "MX"))
 
-@OptIn(ExperimentalMaterial3Api::class) // SegmentedButton es experimental en Material 3 1.2
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AsignarTareaScreen(id: Int?, onAtras: () -> Unit, onGuardar: () -> Unit) {
     val cs = MaterialTheme.colorScheme
-    val original = remember(id) { DatosMuestra.tareas.firstOrNull { it.id == id } }
+    val original = remember(id) { id?.let { Repositorio.tarea(it) } }
     val editar = original != null
-    val hogar = original?.let { DatosMuestra.hogar(it.hogar) } ?: Sesion.hogarActivo
+    val hogar = original?.let { Repositorio.hogar(it.hogarId) } ?: Sesion.hogarActivo
     val borrador = BorradorTarea
     val inicial = original?.asignados ?: listOf(Sesion.usuario)
     val elegidos = remember { mutableStateListOf<Persona>().apply { addAll(inicial) } }
@@ -107,9 +107,9 @@ fun AsignarTareaScreen(id: Int?, onAtras: () -> Unit, onGuardar: () -> Unit) {
                         porTurnos -> "Dividir días · ${if (alAzar) "al azar" else "manual"}"
                         else -> "En equipo"
                     }
-                    DatosMuestra.guardarTarea(
+                    Repositorio.guardarTarea(
                         Tarea(
-                            id = original?.id ?: DatosMuestra.nuevoIdTarea(),
+                            id = original?.id ?: 0,
                             nombre = borrador.nombre,
                             subtitulo = "${borrador.habitacion} · ${hogar.nombre}",
                             dia = original?.dia ?: cuando,
@@ -124,6 +124,7 @@ fun AsignarTareaScreen(id: Int?, onAtras: () -> Unit, onGuardar: () -> Unit) {
                             dias = borrador.dias,
                             fecha = borrador.fecha,
                             pausadaHasta = original?.pausadaHasta,
+                            hogarId = hogar.id,
                         ),
                     )
                     onGuardar()
@@ -158,7 +159,7 @@ fun AsignarTareaScreen(id: Int?, onAtras: () -> Unit, onGuardar: () -> Unit) {
                                 Column(Modifier.weight(1f)) {
                                     Text(persona.nombre.substringBefore(" "), style = MaterialTheme.typography.titleSmall)
                                     Text(
-                                        if (persona == hogar.creador) "Administrador" else DatosMuestra.rolDe(hogar, persona),
+                                        if (persona == hogar.creador) "Administrador" else Repositorio.rolDe(hogar, persona),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = cs.onSurfaceVariant,
                                     )

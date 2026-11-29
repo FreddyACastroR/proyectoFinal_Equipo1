@@ -15,8 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import mx.itson.hogarea.datos.Repositorio
 import mx.itson.hogarea.datos.iconosHabitacion
 import mx.itson.hogarea.ui.theme.LocalTema
 import mx.itson.hogarea.ui.theme.coloresEtiqueta
@@ -52,7 +53,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import mx.itson.hogarea.datos.DatosMuestra
 import mx.itson.hogarea.datos.Habitacion
 import mx.itson.hogarea.ui.componentes.BarraSuperior
 import mx.itson.hogarea.ui.componentes.HojaHuella
@@ -60,7 +60,7 @@ import mx.itson.hogarea.ui.theme.FondoHogarea
 import mx.itson.hogarea.ui.theme.HogareaTheme
 
 @Composable
-fun HabitacionesScreen(onAtras: () -> Unit, onEditar: (indice: Int, agregarTarea: Boolean) -> Unit, onAgregar: () -> Unit) {
+fun HabitacionesScreen(onAtras: () -> Unit, onEditar: (id: Int, agregarTarea: Boolean) -> Unit, onAgregar: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     var aEliminar by remember { mutableStateOf<Habitacion?>(null) }
     Scaffold(
@@ -88,12 +88,11 @@ fun HabitacionesScreen(onAtras: () -> Unit, onEditar: (indice: Int, agregarTarea
                     color = cs.onSurfaceVariant,
                 )
             }
-            itemsIndexed(DatosMuestra.habitaciones) { indice, habitacion ->
+            items(Repositorio.habitaciones, key = { it.id }) { habitacion ->
                 TarjetaHabitacion(
                     habitacion,
-                    onEditar = { onEditar(indice, false) },
-                    // 4.7 · "+ Tarea" abre esta habitación con el diálogo de tarea nueva
-                    onAgregarTarea = { onEditar(indice, true) },
+                    onEditar = { onEditar(habitacion.id, false) },
+                    onAgregarTarea = { onEditar(habitacion.id, true) },
                     onEliminar = { aEliminar = habitacion },
                 )
             }
@@ -106,7 +105,7 @@ fun HabitacionesScreen(onAtras: () -> Unit, onEditar: (indice: Int, agregarTarea
             texto = "También se eliminarán sus ${h.predeterminadas.size} tareas predeterminadas. Usa tu huella para confirmar.",
             onCancelar = { aEliminar = null },
             onSensor = {
-                DatosMuestra.habitaciones.remove(h) // ahora sí se elimina
+                Repositorio.eliminarHabitacion(h.id)
                 aEliminar = null
             },
         )

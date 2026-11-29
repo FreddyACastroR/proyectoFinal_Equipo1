@@ -5,7 +5,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
-import mx.itson.hogarea.datos.Persona
+import mx.itson.hogarea.datos.Repositorio
 import mx.itson.hogarea.datos.Sesion
 import mx.itson.hogarea.datos.esAdmin
 import mx.itson.hogarea.ui.navegacion.Rutas
@@ -17,7 +17,7 @@ fun NavGraphBuilder.configuracion(nav: NavController) {
             ConfiguracionHogarScreen(
                 onIrPestana = nav::irAPestana,
                 onMiembros = { nav.navigate(Rutas.MIEMBROS) },
-                onMiembro = { persona -> nav.navigate(Rutas.miembro(persona.name)) },
+                onMiembro = { persona -> nav.navigate(Rutas.miembro(persona.id)) },
                 onHabitaciones = { nav.navigate(Rutas.HABITACIONES) },
             )
         } else {
@@ -30,34 +30,34 @@ fun NavGraphBuilder.configuracion(nav: NavController) {
     composable(Rutas.HABITACIONES) {
         HabitacionesScreen(
             onAtras = { nav.popBackStack() },
-            onEditar = { indice, agregarTarea -> nav.navigate(Rutas.editarHabitacion(indice) + "?tarea=$agregarTarea") },
+            onEditar = { id, agregarTarea -> nav.navigate(Rutas.editarHabitacion(id) + "?tarea=$agregarTarea") },
             onAgregar = { nav.navigate(Rutas.AGREGAR_HABITACION) },
         )
     }
     composable(Rutas.MIEMBROS) {
         MiembrosScreen(
             onAtras = { nav.popBackStack() },
-            onMiembro = { persona -> nav.navigate(Rutas.miembro(persona.name)) },
+            onMiembro = { persona -> nav.navigate(Rutas.miembro(persona.id)) },
         )
     }
-    composable(Rutas.MIEMBRO, arguments = listOf(navArgument("persona") { type = NavType.StringType })) { entrada ->
-        val persona = Persona.valueOf(entrada.arguments?.getString("persona") ?: Persona.FREDDY.name)
+    composable(Rutas.MIEMBRO, arguments = listOf(navArgument("id") { type = NavType.IntType })) { entrada ->
+        val persona = Repositorio.usuario(entrada.arguments?.getInt("id") ?: 0) ?: return@composable
         MiembroScreen(persona = persona, onAtras = { nav.popBackStack() })
     }
     composable(
         Rutas.EDITAR_HABITACION + "?tarea={tarea}",
         arguments = listOf(
-            navArgument("indice") { type = NavType.IntType },
+            navArgument("id") { type = NavType.IntType },
             navArgument("tarea") { type = NavType.BoolType; defaultValue = false },
         ),
     ) { entrada ->
         HabitacionFormScreen(
-            indice = entrada.arguments?.getInt("indice"),
+            id = entrada.arguments?.getInt("id"),
             agregarTarea = entrada.arguments?.getBoolean("tarea") ?: false,
             onAtras = { nav.popBackStack() },
         )
     }
     composable(Rutas.AGREGAR_HABITACION) {
-        HabitacionFormScreen(indice = null, agregarTarea = false, onAtras = { nav.popBackStack() })
+        HabitacionFormScreen(id = null, agregarTarea = false, onAtras = { nav.popBackStack() })
     }
 }

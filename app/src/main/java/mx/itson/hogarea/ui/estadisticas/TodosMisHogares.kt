@@ -27,14 +27,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import mx.itson.hogarea.R
-import mx.itson.hogarea.datos.DatosMuestra
+import mx.itson.hogarea.datos.Repositorio
 import mx.itson.hogarea.ui.theme.Exito
 import mx.itson.hogarea.ui.theme.ExitoOscuro
 import mx.itson.hogarea.ui.theme.FondoHogarea
 import mx.itson.hogarea.ui.theme.HogareaTheme
 import mx.itson.hogarea.ui.theme.LocalTema
 
-@OptIn(ExperimentalLayoutApi::class) // FlowRow
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TodosMisHogares(modifier: Modifier = Modifier) {
     val cs = MaterialTheme.colorScheme
@@ -47,12 +47,11 @@ fun TodosMisHogares(modifier: Modifier = Modifier) {
     Column(
         modifier
             .verticalScroll(rememberScrollState())
-            // 7.1 · Margen a los lados y también abajo
             .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Filtro(Icons.Filled.Home, hogar, listOf("Todos") + DatosMuestra.hogares.map { it.nombre }) { hogar = it }
+            Filtro(Icons.Filled.Home, hogar, listOf("Todos") + Repositorio.hogares.map { it.nombre }) { hogar = it }
             Filtro(Icons.Filled.CalendarMonth, mes, meses) { mes = it }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

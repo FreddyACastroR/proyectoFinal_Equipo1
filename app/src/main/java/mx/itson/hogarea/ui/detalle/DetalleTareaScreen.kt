@@ -49,8 +49,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import mx.itson.hogarea.datos.DatosMuestra
 import mx.itson.hogarea.datos.Estado
+import mx.itson.hogarea.datos.Repositorio
 import mx.itson.hogarea.datos.textoDias
 import mx.itson.hogarea.ui.componentes.Avatar
 import mx.itson.hogarea.ui.componentes.BarraSuperior
@@ -61,8 +61,6 @@ import java.util.Locale
 
 private val formatoFecha = DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", Locale("es", "MX"))
 
-// 07 y 07d · Detalle de una tarea. Con puedeEditar = false es 07d (solo lectura).
-// La pantalla solo dibuja: lo que pasa al tocar cada botón lo decide quien la llama.
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DetalleTareaScreen(
@@ -75,8 +73,8 @@ fun DetalleTareaScreen(
     onEliminar: () -> Unit,
     onCompletar: () -> Unit,
 ) {
-    val tarea = DatosMuestra.tareas.firstOrNull { it.id == id } ?: return
-    val hogar = DatosMuestra.hogar(tarea.hogar)
+    val tarea = Repositorio.tarea(id) ?: return
+    val hogar = Repositorio.hogar(tarea.hogarId)
     val cs = MaterialTheme.colorScheme
     val completada = tarea.estado == Estado.COMPLETADA
     val fecha = tarea.fecha

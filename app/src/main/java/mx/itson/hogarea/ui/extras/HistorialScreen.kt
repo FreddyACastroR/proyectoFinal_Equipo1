@@ -32,7 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import mx.itson.hogarea.datos.Completada
-import mx.itson.hogarea.datos.DatosMuestra
+import mx.itson.hogarea.datos.Repositorio
 import mx.itson.hogarea.ui.componentes.Avatar
 import mx.itson.hogarea.ui.componentes.BarraSuperior
 import mx.itson.hogarea.ui.theme.EnExitoContenedor
@@ -42,13 +42,11 @@ import mx.itson.hogarea.ui.theme.FondoHogarea
 import mx.itson.hogarea.ui.theme.HogareaTheme
 import mx.itson.hogarea.ui.theme.LocalTema
 
-// 11 · Historial de tareas completadas (se abre desde Puntos)
 @Composable
 fun HistorialScreen(onAtras: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     var periodo by rememberSaveable { mutableStateOf("Esta semana") }
-    // Con datos de muestra los tres filtros enseñan la misma lista; solo cambia el que está marcado
-    val grupos = DatosMuestra.historial.groupBy { it.cuando }
+    val grupos = Repositorio.historial.groupBy { it.cuando }
 
     Scaffold(
         containerColor = Color.Transparent,

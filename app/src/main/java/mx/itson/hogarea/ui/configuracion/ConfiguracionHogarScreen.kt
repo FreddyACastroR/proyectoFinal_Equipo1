@@ -44,8 +44,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import mx.itson.hogarea.datos.DatosMuestra
 import mx.itson.hogarea.datos.Persona
+import mx.itson.hogarea.datos.Repositorio
 import mx.itson.hogarea.datos.Sesion
 import mx.itson.hogarea.datos.iconosHogar
 import mx.itson.hogarea.ui.componentes.Avatar
@@ -69,7 +69,7 @@ fun ConfiguracionHogarScreen(
     var recordatorios by remember { mutableStateOf(true) }
     var mostrarDialogo by remember { mutableStateOf(false) }
     val nombreHogar = hogar.nombre
-    val totalPredeterminadas = DatosMuestra.habitaciones.sumOf { it.predeterminadas.size }
+    val totalPredeterminadas = Repositorio.habitaciones.sumOf { it.predeterminadas.size }
 
     Scaffold(
         containerColor = Color.Transparent, // el fondo lo pone FondoHogarea
@@ -100,7 +100,7 @@ fun ConfiguracionHogarScreen(
                         border = null,
                     )
                     DropdownMenu(expanded = menuAbierto, onDismissRequest = { menuAbierto = false }) {
-                        DatosMuestra.hogares.filter { Sesion.usuario in it.miembros }.forEach { h ->
+                        Repositorio.hogares.forEach { h ->
                             DropdownMenuItem(
                                 text = { Text(h.nombre) },
                                 onClick = {
@@ -119,7 +119,7 @@ fun ConfiguracionHogarScreen(
 
             Seccion("Habitantes (${hogar.miembros.size})")
             hogar.miembros.forEach { persona ->
-                val rol = DatosMuestra.rolDe(hogar, persona)
+                val rol = Repositorio.rolDe(hogar, persona)
                 ListItem(
                     headlineContent = { Text(if (persona == Sesion.usuario) "${persona.nombre} (tú)" else persona.nombre) },
                     supportingContent = { Text(if (persona == hogar.creador) "$rol · Administra el hogar" else "$rol · Miembro") },
@@ -135,7 +135,7 @@ fun ConfiguracionHogarScreen(
             Fila(
                 Icons.Filled.MeetingRoom,
                 "Habitaciones y tareas",
-                "${DatosMuestra.habitaciones.size} habitaciones · $totalPredeterminadas predeterminadas",
+                "${Repositorio.habitaciones.size} habitaciones · $totalPredeterminadas predeterminadas",
                 onHabitaciones,
             )
 
@@ -145,7 +145,7 @@ fun ConfiguracionHogarScreen(
                 "Los miembros pueden editar",
                 if (miembrosEditan) "Ahora: pueden ver y editar" else "Ahora: solo pueden ver",
                 miembrosEditan,
-            ) { DatosMuestra.guardarHogar(hogar, hogar.copy(miembrosPuedenEditar = it)) }
+            ) { Repositorio.guardarHogar(hogar.copy(miembrosPuedenEditar = it)) }
             FilaInterruptor(Icons.Filled.Notifications, "Recordatorios para todos", "Avisar a cada miembro", recordatorios) {
                 recordatorios = it
             }
@@ -170,7 +170,7 @@ fun ConfiguracionHogarScreen(
             nombreActual = nombreHogar,
             onCancelar = { mostrarDialogo = false },
             onGuardar = { nuevo ->
-                DatosMuestra.guardarHogar(hogar, hogar.copy(nombre = nuevo))
+                Repositorio.guardarHogar(hogar.copy(nombre = nuevo))
                 mostrarDialogo = false
             },
         )

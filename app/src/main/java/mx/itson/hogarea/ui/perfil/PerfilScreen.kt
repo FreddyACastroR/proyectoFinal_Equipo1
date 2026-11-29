@@ -44,8 +44,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import mx.itson.hogarea.datos.DatosMuestra
 import mx.itson.hogarea.datos.Persona
+import mx.itson.hogarea.datos.Repositorio
+import mx.itson.hogarea.datos.esAdmin
 import mx.itson.hogarea.ui.componentes.Avatar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -72,8 +73,8 @@ fun PerfilScreen(
     val cs = MaterialTheme.colorScheme
     val yo = Sesion.usuario
     val oscuro = LocalTema.current.oscuro
-    val puntos = DatosMuestra.puntos.firstOrNull { it.first == yo }?.second ?: 0
-    val completadas = DatosMuestra.completadasDelMes.firstOrNull { it.first == yo }?.second ?: 0
+    val puntos = Repositorio.ganados(yo)
+    val completadas = Repositorio.completadasDelMes(yo)
     var recordatorios by rememberSaveable { mutableStateOf(true) }
     var huella by rememberSaveable { mutableStateOf(true) }
     val tema = LocalTema.current
@@ -125,12 +126,12 @@ fun PerfilScreen(
             Titulo("Mis hogares y mi rol")
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerLow)) {
 
-                DatosMuestra.hogares.filter { yo in it.miembros }.forEach { hogar ->
+                Repositorio.hogares.forEach { hogar ->
                     val etiqueta = coloresEtiqueta[hogar.color]
-                    val papel = if (hogar.creador == yo) "Administrador" else "Miembro"
+                    val papel = if (esAdmin(hogar)) "Administrador" else "Miembro"
                     ListItem(
                         headlineContent = { Text(hogar.nombre) },
-                        supportingContent = { Text("Rol: ${DatosMuestra.rolDe(hogar, yo)} · $papel") },
+                        supportingContent = { Text("Rol: ${Repositorio.rolDe(hogar, yo)} · $papel") },
                         leadingContent = {
                             Box(
                                 Modifier.size(40.dp).clip(CircleShape).background(if (oscuro) etiqueta.oscuro else etiqueta.claro),

@@ -28,8 +28,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import mx.itson.hogarea.datos.DatosMuestra
 import mx.itson.hogarea.datos.Estado
+import mx.itson.hogarea.datos.Repositorio
 import mx.itson.hogarea.datos.Sesion
 import mx.itson.hogarea.datos.puedeEditarTareas
 import mx.itson.hogarea.ui.componentes.BarraInferior
@@ -49,10 +49,10 @@ fun MisTareasScreen(
     onAbrirTarea: (Int) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
-    var hogar by rememberSaveable { mutableStateOf(if (soloLectura) DatosMuestra.depaObregon.nombre else TODOS) }
-    val opciones = listOf(TODOS) + DatosMuestra.hogares.map { it.nombre }
+    var hogar by rememberSaveable { mutableStateOf(if (soloLectura) Sesion.hogarActivo.nombre else TODOS) }
+    val opciones = listOf(TODOS) + Repositorio.hogares.map { it.nombre }
 
-    val tareas = DatosMuestra.tareas.filter {
+    val tareas = Repositorio.tareas.filter {
         if (soloLectura) it.hogar == hogar
         else Sesion.usuario in it.asignados && (hogar == TODOS || it.hogar == hogar)
     }
@@ -62,7 +62,7 @@ fun MisTareasScreen(
     val puedeCrear = !soloLectura && if (hogar == TODOS) {
         puedeEditarTareas(Sesion.hogarActivo)
     } else {
-        puedeEditarTareas(DatosMuestra.hogar(hogar))
+        puedeEditarTareas(Repositorio.hogares.firstOrNull { it.nombre == hogar } ?: Sesion.hogarActivo)
     }
 
     Scaffold(
@@ -100,7 +100,7 @@ fun MisTareasScreen(
                 onElegir = { elegido ->
                     hogar = elegido
                     // El hogar elegido es el activo: ahí se crean las tareas nuevas
-                    DatosMuestra.hogares.firstOrNull { it.nombre == elegido }?.let { Sesion.hogarActivo = it }
+                    Repositorio.hogares.firstOrNull { it.nombre == elegido }?.let { Sesion.hogarActivo = it }
                 },
             )
             if (soloLectura) {

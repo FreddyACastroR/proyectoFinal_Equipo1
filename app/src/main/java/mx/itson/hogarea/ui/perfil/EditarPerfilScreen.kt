@@ -42,7 +42,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.filled.Lock
-import mx.itson.hogarea.datos.DatosMuestra
+import mx.itson.hogarea.datos.Repositorio
 import mx.itson.hogarea.datos.Sesion
 import mx.itson.hogarea.datos.iconosHogar
 import mx.itson.hogarea.ui.componentes.Avatar
@@ -103,7 +103,6 @@ fun EditarPerfilScreen(onAtras: () -> Unit) {
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
-            // Uno debajo del otro: lado a lado, la fecha completa no cabe en un celular de 360 dp
             CampoSelector(
                 etiqueta = "Género",
                 valor = genero,
@@ -118,10 +117,9 @@ fun EditarPerfilScreen(onAtras: () -> Unit) {
                 color = cs.primary,
                 modifier = Modifier.padding(top = 8.dp),
             )
-            // 5.2 · El rol se ve, pero aquí ya no se edita: lo cambia quien administra cada hogar
-            DatosMuestra.hogares.filter { yo in it.miembros }.forEach { hogar ->
+            Repositorio.hogares.forEach { hogar ->
                 OutlinedTextField(
-                    value = DatosMuestra.rolDe(hogar, yo),
+                    value = Repositorio.rolDe(hogar, yo),
                     onValueChange = {},
                     readOnly = true,
                     label = { Text(hogar.nombre) },

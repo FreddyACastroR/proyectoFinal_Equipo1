@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -44,9 +45,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.mutableIntStateOf
-import mx.itson.hogarea.datos.DatosMuestra
-import mx.itson.hogarea.datos.Hogar
-import mx.itson.hogarea.datos.Sesion
+import kotlinx.coroutines.launch
+import mx.itson.hogarea.datos.Repositorio
 import mx.itson.hogarea.datos.iconosHogar
 import mx.itson.hogarea.ui.componentes.BarraSuperior
 import mx.itson.hogarea.ui.componentes.SelectorIconoColor
@@ -66,6 +66,8 @@ fun CrearHogarScreen(onAtras: () -> Unit, onCrear: () -> Unit) {
     val elegidas = remember { mutableStateListOf("Cocina", "Sala", "Baño", "Recámara principal", "Patio") }
     var puedenEditar by rememberSaveable { mutableStateOf(true) }
     var otra by remember { mutableStateOf<String?>(null) } // texto del diálogo "Otra habitación"; null = cerrado
+    val alcance = rememberCoroutineScope()
+    var guardando by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = Color.Transparent,
@@ -73,21 +75,13 @@ fun CrearHogarScreen(onAtras: () -> Unit, onCrear: () -> Unit) {
         bottomBar = {
             Button(
                 onClick = {
-                    DatosMuestra.guardarHogar(
-                        anterior = null,
-                        hogar = Hogar(
-                            nombre = nombre.trim(),
-                            creador = Sesion.usuario,
-                            miembros = listOf(Sesion.usuario),
-                            codigo = nombre.filter { it.isLetter() }.take(4).uppercase().padEnd(4, 'X') + "-4X7P",
-                            miembrosPuedenEditar = puedenEditar,
-                            icono = icono,
-                            color = color,
-                        ),
-                    )
-                    onCrear()
+                    guardando = true
+                    alcance.launch {
+                        Repositorio.crearHogar(nombre.trim(), puedenEditar, icono, color, elegidas.toList())
+                        onCrear()
+                    }
                 },
-                enabled = nombre.isNotBlank() && DatosMuestra.hogares.none { it.nombre == nombre.trim() },
+                enabled = !guardando && nombre.isNotBlank() && Repositorio.hogares.none { it.nombre == nombre.trim() },
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()

@@ -46,7 +46,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import mx.itson.hogarea.datos.DatosMuestra
+import mx.itson.hogarea.datos.Repositorio
+import mx.itson.hogarea.datos.Sesion
 import mx.itson.hogarea.datos.nombresDia
 import mx.itson.hogarea.ui.componentes.BarraSuperior
 import mx.itson.hogarea.ui.componentes.CampoFecha
@@ -70,7 +71,8 @@ internal object BorradorTarea {
 @Composable
 fun NuevaTareaScreen(id: Int?, onCancelar: () -> Unit, onSiguiente: () -> Unit) {
     val cs = MaterialTheme.colorScheme
-    val original = remember(id) { DatosMuestra.tareas.firstOrNull { it.id == id } }
+    val original = remember(id) { id?.let { Repositorio.tarea(it) } }
+    val habitaciones = Repositorio.habitacionesDe(original?.hogarId ?: Sesion.hogarActivo.id)
     val editar = original != null
     var predeterminada by rememberSaveable { mutableStateOf(original?.tipo?.startsWith("Predeterminada") ?: false) }
     var nombre by rememberSaveable { mutableStateOf(original?.nombre ?: "") }
@@ -161,7 +163,7 @@ fun NuevaTareaScreen(id: Int?, onCancelar: () -> Unit, onSiguiente: () -> Unit) 
             CampoSelector(
                 etiqueta = "Habitación",
                 valor = habitacion,
-                opciones = DatosMuestra.habitaciones.map { it.nombre } + listOf("Toda la casa", "No aplica"),
+                opciones = habitaciones.map { it.nombre } + listOf("Toda la casa", "No aplica"),
                 onElegir = {
                     habitacion = it
                     elegida = ""
@@ -172,7 +174,7 @@ fun NuevaTareaScreen(id: Int?, onCancelar: () -> Unit, onSiguiente: () -> Unit) 
 
                 CampoFecha("Fecha", fecha, { fecha = it }, Modifier.fillMaxWidth())
             } else {
-                val lista = DatosMuestra.habitaciones.firstOrNull { it.nombre == habitacion }?.predeterminadas.orEmpty()
+                val lista = habitaciones.firstOrNull { it.nombre == habitacion }?.predeterminadas.orEmpty()
                 Etiqueta("Elige una tarea predeterminada de $habitacion")
                 if (lista.isEmpty()) {
                     Text(
