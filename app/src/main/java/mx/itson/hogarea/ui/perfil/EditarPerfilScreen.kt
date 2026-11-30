@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.filled.Lock
 import mx.itson.hogarea.datos.Repositorio
 import mx.itson.hogarea.datos.Sesion
+import mx.itson.hogarea.datos.guardarPerfil
 import mx.itson.hogarea.datos.iconosHogar
 import mx.itson.hogarea.ui.componentes.Avatar
 import mx.itson.hogarea.ui.componentes.BarraSuperior
@@ -58,8 +59,9 @@ fun EditarPerfilScreen(onAtras: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val yo = Sesion.usuario
     var nombre by rememberSaveable { mutableStateOf(yo.nombre) }
-    var genero by rememberSaveable { mutableStateOf("Masculino") }
-    var nacimiento by rememberSaveable { mutableStateOf<LocalDate?>(LocalDate.of(2004, 7, 8)) }
+    // Empieza con lo que está guardado en Room
+    var genero by rememberSaveable { mutableStateOf(yo.genero.ifBlank { "Prefiero no decir" }) }
+    var nacimiento by rememberSaveable { mutableStateOf<LocalDate?>(yo.nacimiento) }
 
     Scaffold(
         containerColor = Color.Transparent,
@@ -70,7 +72,14 @@ fun EditarPerfilScreen(onAtras: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 OutlinedButton(onClick = onAtras, modifier = Modifier.weight(1f).height(48.dp)) { Text("Cancelar") }
-                Button(onClick = onAtras, modifier = Modifier.weight(1f).height(48.dp)) { Text("Guardar cambios") }
+                Button(
+                    onClick = {
+                        guardarPerfil(nombre, genero, nacimiento)
+                        onAtras()
+                    },
+                    enabled = nombre.isNotBlank(),
+                    modifier = Modifier.weight(1f).height(48.dp),
+                ) { Text("Guardar cambios") }
             }
         },
     ) { padding ->
@@ -103,6 +112,7 @@ fun EditarPerfilScreen(onAtras: () -> Unit) {
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
+            // Uno debajo del otro: lado a lado, la fecha completa no cabe en un celular de 360 dp
             CampoSelector(
                 etiqueta = "Género",
                 valor = genero,
@@ -117,6 +127,7 @@ fun EditarPerfilScreen(onAtras: () -> Unit) {
                 color = cs.primary,
                 modifier = Modifier.padding(top = 8.dp),
             )
+            // 5.2 · El rol se ve, pero aquí ya no se edita: lo cambia quien administra cada hogar
             Repositorio.hogares.forEach { hogar ->
                 OutlinedTextField(
                     value = Repositorio.rolDe(hogar, yo),
