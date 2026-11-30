@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,8 +43,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import mx.itson.hogarea.datos.contrasenaValida
 import mx.itson.hogarea.datos.correoValido
+import mx.itson.hogarea.datos.crearCuenta
 import mx.itson.hogarea.ui.componentes.BarraSuperior
 import mx.itson.hogarea.ui.componentes.CampoFecha
 import mx.itson.hogarea.ui.componentes.CampoSelector
@@ -54,13 +57,17 @@ import mx.itson.hogarea.ui.theme.HogareaTheme
 @Composable
 fun RegistroScreen(onAtras: () -> Unit, onCrearCuenta: () -> Unit) {
     val cs = MaterialTheme.colorScheme
-    var nombre by rememberSaveable { mutableStateOf("Ángel") }
-    var genero by rememberSaveable { mutableStateOf("Masculino") }
-    var nacimiento by rememberSaveable { mutableStateOf<LocalDate?>(LocalDate.of(2004, 3, 12)) }
-    var correo by rememberSaveable { mutableStateOf("angel@correo.com") }
-    var contrasena by rememberSaveable { mutableStateOf("hogarea123") }
-    var confirmar by rememberSaveable { mutableStateOf("hogarea123") }
-    var terminos by rememberSaveable { mutableStateOf(true) }
+
+    var nombre by rememberSaveable { mutableStateOf("") }
+    var genero by rememberSaveable { mutableStateOf("Prefiero no decir") }
+    var nacimiento by rememberSaveable { mutableStateOf<LocalDate?>(null) }
+    var correo by rememberSaveable { mutableStateOf("") }
+    var contrasena by rememberSaveable { mutableStateOf("") }
+    var confirmar by rememberSaveable { mutableStateOf("") }
+    var terminos by rememberSaveable { mutableStateOf(false) }
+    var correoUsado by rememberSaveable { mutableStateOf(false) }
+    var guardando by remember { mutableStateOf(false) }
+    val alcance = rememberCoroutineScope()
     val coinciden = contrasena == confirmar
     val correoBien = correoValido(correo)
     val contrasenaBien = contrasenaValida(contrasena)
@@ -101,12 +108,19 @@ fun RegistroScreen(onAtras: () -> Unit, onCrearCuenta: () -> Unit) {
             CampoFecha("Nacimiento", nacimiento, { nacimiento = it }, Modifier.fillMaxWidth())
             OutlinedTextField(
                 value = correo,
-                onValueChange = { correo = it },
-                isError = correo.isNotEmpty() && !correoBien,
-                supportingText = if (correo.isNotEmpty() && !correoBien) {
-                    { Text("Escribe un correo válido, como nombre@correo.com") }
-                } else {
-                    null
+                onValueChange = {
+                    correo = it
+                    correoUsado = false
+                },
+                isError = (correo.isNotEmpty() && !correoBien) || correoUsado,
+                supportingText = when {
+                    correoUsado -> {
+                        { Text("Ya hay una cuenta con ese correo. Inicia sesión o usa otro.") }
+                    }
+                    correo.isNotEmpty() && !correoBien -> {
+                        { Text("Escribe un correo válido, como nombre@correo.com") }
+                    }
+                    else -> null
                 },
                 label = { Text("Correo electrónico") },
                 leadingIcon = { Icon(Icons.Filled.Email, contentDescription = null) },
@@ -150,8 +164,16 @@ fun RegistroScreen(onAtras: () -> Unit, onCrearCuenta: () -> Unit) {
                 Text("Acepto los términos y el aviso de privacidad", style = MaterialTheme.typography.bodyMedium)
             }
             Button(
-                onClick = onCrearCuenta,
-                enabled = terminos && coinciden && nombre.isNotBlank() && correoBien && contrasenaBien && nacimiento != null,
+                onClick = {
+                    guardando = true
+                    alcance.launch {
+                        val creada = crearCuenta(nombre, genero, nacimiento, correo, contrasena)
+                        guardando = false
+                        if (creada) onCrearCuenta() else correoUsado = true
+                    }
+                },
+                enabled = !guardando && terminos && coinciden && nombre.isNotBlank() && correoBien && contrasenaBien &&
+                        nacimiento != null,
                 modifier = Modifier.fillMaxWidth().height(48.dp),
             ) { Text("Crear cuenta") }
             Row(
