@@ -44,6 +44,7 @@ import mx.itson.hogarea.datos.Persona
 import mx.itson.hogarea.datos.Repositorio
 import mx.itson.hogarea.datos.Sesion
 import mx.itson.hogarea.datos.Tarea
+import mx.itson.hogarea.datos.avisarAsignados
 import mx.itson.hogarea.datos.nombresDia
 import mx.itson.hogarea.datos.textoDias
 import mx.itson.hogarea.ui.componentes.Avatar
@@ -109,7 +110,7 @@ fun AsignarTareaScreen(id: Int?, onAtras: () -> Unit, onGuardar: () -> Unit) {
                     }
                     Repositorio.guardarTarea(
                         Tarea(
-                            id = original?.id ?: 0,
+                            id = original?.id ?: 0, // 0 = nueva: Room le da su id
                             nombre = borrador.nombre,
                             subtitulo = "${borrador.habitacion} · ${hogar.nombre}",
                             dia = original?.dia ?: cuando,
@@ -127,6 +128,9 @@ fun AsignarTareaScreen(id: Int?, onAtras: () -> Unit, onGuardar: () -> Unit) {
                             hogarId = hogar.id,
                         ),
                     )
+                    // Al editar, solo se avisa a quien no estaba asignado antes
+                    val nuevos = orden.filter { persona -> original?.asignados?.none { it.id == persona.id } ?: true }
+                    avisarAsignados(borrador.nombre, hogar, nuevos)
                     onGuardar()
                 },
                 derHabilitado = orden.isNotEmpty(),
