@@ -48,7 +48,6 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import mx.itson.hogarea.datos.CONTRASENA_MUESTRA
 import mx.itson.hogarea.datos.Sesion
 import mx.itson.hogarea.datos.correoValido
 import mx.itson.hogarea.ui.componentes.HojaHuella
@@ -63,6 +62,7 @@ fun LoginScreen(onEntrar: () -> Unit, onOlvide: () -> Unit, onRegistro: () -> Un
     var verContrasena by rememberSaveable { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf(false) } // 01c
     var errorCorreo by rememberSaveable { mutableStateOf(false) } // 01e
+    var errorHuella by rememberSaveable { mutableStateOf(false) } // la huella no sabe con qué cuenta entrar
     var huella by remember { mutableStateOf(false) } // 01b
 
     Scaffold(containerColor = Color.Transparent) { padding ->
@@ -98,13 +98,18 @@ fun LoginScreen(onEntrar: () -> Unit, onOlvide: () -> Unit, onRegistro: () -> Un
                 onValueChange = {
                     correo = it
                     errorCorreo = false
+                    errorHuella = false
                     error = false
                 },
-                isError = errorCorreo,
-                supportingText = if (errorCorreo) {
-                    { Text("Escribe un correo válido, como nombre@correo.com") }
-                } else {
-                    null
+                isError = errorCorreo || errorHuella,
+                supportingText = when {
+                    errorCorreo -> {
+                        { Text("Escribe un correo válido, como nombre@correo.com") }
+                    }
+                    errorHuella -> {
+                        { Text("Para entrar con huella, escribe el correo de tu cuenta.") }
+                    }
+                    else -> null
                 },
                 label = { Text("Correo electrónico") },
                 leadingIcon = { Icon(Icons.Filled.Email, contentDescription = null) },
@@ -179,9 +184,8 @@ fun LoginScreen(onEntrar: () -> Unit, onOlvide: () -> Unit, onRegistro: () -> Un
             onCancelar = { huella = false },
             onSensor = {
                 huella = false
-                // La huella entra con la cuenta del correo escrito; si no es de muestra, con la última
-                Sesion.iniciar(correo, CONTRASENA_MUESTRA)
-                onEntrar()
+                // La huella confirma que eres tú; el correo escrito dice con qué cuenta de Room entrar
+                if (Sesion.entrarConHuella(correo)) onEntrar() else errorHuella = true
             },
             textoCancelar = "Usar contraseña",
         )
