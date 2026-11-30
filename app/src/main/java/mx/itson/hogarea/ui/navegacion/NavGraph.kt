@@ -1,9 +1,12 @@
 package mx.itson.hogarea.ui.navegacion
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.navigation.NavController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
+import mx.itson.hogarea.datos.Repositorio
+import mx.itson.hogarea.datos.Sesion
 import mx.itson.hogarea.ui.acceso.acceso
 import mx.itson.hogarea.ui.configuracion.configuracion
 import mx.itson.hogarea.ui.detalle.detalle
@@ -17,7 +20,15 @@ import mx.itson.hogarea.ui.tareas.tareas
 @Composable
 fun NavGraph() {
     val nav = rememberNavController()
-    NavHost(navController = nav, startDestination = Rutas.LOGIN) {
+    // Con la sesión guardada en Room la app abre adentro; si todavía no tienes hogar, en la bienvenida
+    val inicio = remember {
+        when {
+            !Sesion.conectado -> Rutas.LOGIN
+            Repositorio.hogares.isEmpty() -> Rutas.BIENVENIDA
+            else -> Rutas.MIS_TAREAS
+        }
+    }
+    NavHost(navController = nav, startDestination = inicio) {
         acceso(nav)
         hogar(nav)
         inicio(nav)
