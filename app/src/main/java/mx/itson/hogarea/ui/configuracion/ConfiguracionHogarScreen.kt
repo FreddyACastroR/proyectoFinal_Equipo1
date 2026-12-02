@@ -48,6 +48,7 @@ import mx.itson.hogarea.datos.Persona
 import mx.itson.hogarea.datos.Repositorio
 import mx.itson.hogarea.datos.Sesion
 import mx.itson.hogarea.datos.iconosHogar
+import mx.itson.hogarea.datos.textoVence
 import mx.itson.hogarea.ui.componentes.Avatar
 import mx.itson.hogarea.ui.componentes.BarraInferior
 import mx.itson.hogarea.ui.componentes.BarraSuperior
@@ -72,8 +73,8 @@ fun ConfiguracionHogarScreen(
     val totalPredeterminadas = Repositorio.habitaciones.sumOf { it.predeterminadas.size }
 
     Scaffold(
-        containerColor = Color.Transparent, // el fondo lo pone FondoHogarea
-        topBar = { BarraSuperior("Configuración del hogar") }, // sin flecha: es una pestaña
+        containerColor = Color.Transparent,
+        topBar = { BarraSuperior("Configuración del hogar") },
         bottomBar = { BarraInferior(Rutas.CONFIG_HOGAR, onIrPestana) },
     ) { padding ->
         Column(
@@ -115,7 +116,7 @@ fun ConfiguracionHogarScreen(
 
             Seccion("General")
             Fila(Icons.Filled.Edit, "Nombre del hogar", nombreHogar) { mostrarDialogo = true }
-            Fila(Icons.Filled.Key, "Código de invitación", "${hogar.codigo} · vence en 7 días", onMiembros)
+            Fila(Icons.Filled.Key, "Código de invitación", "${hogar.codigo} · ${textoVence(hogar).lowercase()}", onMiembros)
 
             Seccion("Habitantes (${hogar.miembros.size})")
             hogar.miembros.forEach { persona ->

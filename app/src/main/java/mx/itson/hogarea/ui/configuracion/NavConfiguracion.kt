@@ -23,7 +23,13 @@ fun NavGraphBuilder.configuracion(nav: NavController) {
         } else {
             HogarMiembroScreen(
                 onIrPestana = nav::irAPestana,
-                onSalir = { nav.irAPestana(Rutas.MIS_TAREAS) },
+                onSalir = {
+                    if (Repositorio.hogares.size <= 1) {
+                        nav.navigate(Rutas.BIENVENIDA) { popUpTo(nav.graph.id) { inclusive = true } }
+                    } else {
+                        nav.irAPestana(Rutas.MIS_TAREAS)
+                    }
+                },
             )
         }
     }
