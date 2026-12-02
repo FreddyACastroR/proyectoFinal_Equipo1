@@ -15,8 +15,12 @@ fun NavGraphBuilder.hogar(nav: NavController) {
     composable(Rutas.UNIRSE) {
         UnirseScreen(
             onAtras = { nav.popBackStack() },
-            // Al unirse se limpia la pila: "atrás" ya no regresa al registro
-            onUnirme = { nav.navigate(Rutas.TAREAS_HOGAR) { popUpTo(nav.graph.id) { inclusive = true } } },
+            // Al unirse se limpia la pila: "atrás" ya no regresa al registro.
+            // Si los miembros solo ven, se abre la vista de solo lectura de ese hogar.
+            onUnirme = { puedeEditar ->
+                val destino = if (puedeEditar) Rutas.MIS_TAREAS else Rutas.TAREAS_HOGAR
+                nav.navigate(destino) { popUpTo(nav.graph.id) { inclusive = true } }
+            },
         )
     }
     composable(Rutas.CREAR_HOGAR) {
