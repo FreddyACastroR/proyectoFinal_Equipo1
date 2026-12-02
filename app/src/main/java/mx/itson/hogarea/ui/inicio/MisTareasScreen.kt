@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -32,6 +33,7 @@ import mx.itson.hogarea.datos.Estado
 import mx.itson.hogarea.datos.Repositorio
 import mx.itson.hogarea.datos.Sesion
 import mx.itson.hogarea.datos.puedeEditarTareas
+import mx.itson.hogarea.datos.reanudarPausadas
 import mx.itson.hogarea.ui.componentes.BarraInferior
 import mx.itson.hogarea.ui.componentes.BarraSuperior
 import mx.itson.hogarea.ui.navegacion.Rutas
@@ -49,6 +51,8 @@ fun MisTareasScreen(
     onAbrirTarea: (Int) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
+    // Cada vez que se abre: las pausadas cuya fecha ya pasó vuelven a pendientes
+    LaunchedEffect(Unit) { reanudarPausadas() }
     var hogar by rememberSaveable { mutableStateOf(if (soloLectura) Sesion.hogarActivo.nombre else TODOS) }
     val opciones = listOf(TODOS) + Repositorio.hogares.map { it.nombre }
 
