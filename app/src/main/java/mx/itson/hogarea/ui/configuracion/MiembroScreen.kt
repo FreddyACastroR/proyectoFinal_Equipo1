@@ -48,6 +48,7 @@ import mx.itson.hogarea.datos.Persona
 import mx.itson.hogarea.datos.Repositorio
 import mx.itson.hogarea.datos.Sesion
 import mx.itson.hogarea.datos.esAdmin
+import mx.itson.hogarea.datos.fechaUnion
 import mx.itson.hogarea.datos.rolesFamiliares
 import mx.itson.hogarea.ui.componentes.Avatar
 import mx.itson.hogarea.ui.componentes.BarraSuperior
@@ -110,7 +111,7 @@ fun MiembroScreen(persona: Persona, onAtras: () -> Unit) {
                         TextButton(onClick = { cambiarRol = true }, modifier = Modifier.padding(end = 8.dp)) { Text("Cambiar") }
                     }
                 }
-                Dato(Icons.Filled.Event, "Se unió", "15 oct 2026")
+                Dato(Icons.Filled.Event, "Se unió", fechaUnion(hogar, persona))
                 Dato(Icons.Filled.CheckCircle, "Este mes", "$completadas tareas completadas")
             }
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerLow)) {
@@ -189,7 +190,6 @@ private fun Dato(icono: ImageVector, etiqueta: String, valor: String, modifier: 
     ) {
         Icon(icono, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(16.dp))
-        // 4.1 · Letra más grande en los datos del miembro
         Text(etiqueta, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
         Text(valor, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
     }
