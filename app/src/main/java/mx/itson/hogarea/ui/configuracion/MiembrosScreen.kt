@@ -18,6 +18,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -31,6 +32,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -45,9 +47,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import mx.itson.hogarea.datos.Persona
 import mx.itson.hogarea.datos.Repositorio
 import mx.itson.hogarea.datos.Sesion
+import mx.itson.hogarea.datos.generarOtroCodigo
+import mx.itson.hogarea.datos.textoVence
 import mx.itson.hogarea.ui.componentes.compartirCodigo
 import mx.itson.hogarea.ui.componentes.copiarCodigo
 import mx.itson.hogarea.ui.componentes.Avatar
@@ -61,6 +66,8 @@ fun MiembrosScreen(onAtras: () -> Unit, onMiembro: (Persona) -> Unit) {
     val cs = MaterialTheme.colorScheme
     val contexto = LocalContext.current
     var copiado by remember { mutableStateOf(false) }
+    var generando by remember { mutableStateOf(false) }
+    val alcance = rememberCoroutineScope()
     Scaffold(
         containerColor = Color.Transparent,
         topBar = { BarraSuperior("Miembros de ${hogar.nombre}", onAtras = onAtras) },
@@ -74,7 +81,7 @@ fun MiembrosScreen(onAtras: () -> Unit, onMiembro: (Persona) -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                "${hogar.miembros.size} integrantes",
+                if (hogar.miembros.size == 1) "1 integrante" else "${hogar.miembros.size} integrantes",
                 style = MaterialTheme.typography.titleSmall,
                 color = cs.onSurfaceVariant,
             )
@@ -131,7 +138,22 @@ fun MiembrosScreen(onAtras: () -> Unit, onMiembro: (Persona) -> Unit) {
                         Spacer(Modifier.width(8.dp))
                         Text(if (copiado) "Copiado" else "Copiar código")
                     }
-                    Text("Vence en 7 días.", style = MaterialTheme.typography.bodyMedium)
+                    Text("${textoVence(hogar)}.", style = MaterialTheme.typography.bodyMedium)
+                    TextButton(
+                        onClick = {
+                            generando = true
+                            alcance.launch {
+                                generarOtroCodigo(hogar)
+                                copiado = false
+                                generando = false
+                            }
+                        },
+                        enabled = !generando,
+                    ) {
+                        Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Generar otro código")
+                    }
                 }
             }
             Button(
