@@ -67,7 +67,6 @@ fun ConfiguracionHogarScreen(
     val cs = MaterialTheme.colorScheme
     var menuAbierto by remember { mutableStateOf(false) }
     val miembrosEditan = hogar.miembrosPuedenEditar
-    var recordatorios by remember { mutableStateOf(true) }
     var mostrarDialogo by remember { mutableStateOf(false) }
     val nombreHogar = hogar.nombre
     val totalPredeterminadas = Repositorio.habitaciones.sumOf { it.predeterminadas.size }
@@ -147,9 +146,12 @@ fun ConfiguracionHogarScreen(
                 if (miembrosEditan) "Ahora: pueden ver y editar" else "Ahora: solo pueden ver",
                 miembrosEditan,
             ) { Repositorio.guardarHogar(hogar.copy(miembrosPuedenEditar = it)) }
-            FilaInterruptor(Icons.Filled.Notifications, "Recordatorios para todos", "Avisar a cada miembro", recordatorios) {
-                recordatorios = it
-            }
+            FilaInterruptor(
+                Icons.Filled.Notifications,
+                "Recordatorios para todos",
+                if (hogar.recordatorios) "Los miembros reciben avisos de este hogar" else "Este hogar no envía avisos",
+                hogar.recordatorios,
+            ) { Repositorio.guardarHogar(hogar.copy(recordatorios = it)) }
 
             Row(
                 Modifier.padding(16.dp),

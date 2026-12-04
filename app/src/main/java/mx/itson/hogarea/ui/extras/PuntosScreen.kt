@@ -48,7 +48,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import mx.itson.hogarea.datos.Recompensa
-import mx.itson.hogarea.datos.Reconocimiento
 import mx.itson.hogarea.datos.Repositorio
 import mx.itson.hogarea.datos.Sesion
 import mx.itson.hogarea.datos.esAdmin
@@ -56,20 +55,25 @@ import mx.itson.hogarea.ui.componentes.Avatar
 import mx.itson.hogarea.ui.componentes.BarraSuperior
 import mx.itson.hogarea.ui.theme.FondoHogarea
 import mx.itson.hogarea.ui.theme.HogareaTheme
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @Composable
 fun PuntosScreen(onAtras: () -> Unit, onHistorial: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val yo = Sesion.usuario
     val hogar = Sesion.hogarActivo
-    val ganados = Repositorio.ganados(yo)
+    val ganados = Repositorio.puntosDelMes(yo, hogar)
+    val mes = LocalDate.now().format(DateTimeFormatter.ofPattern("MMMM", Locale.forLanguageTag("es-MX")))
     val disponibles = Repositorio.disponibles(yo)
     val podio = Repositorio.podio(hogar)
     val recompensas = Repositorio.recompensas(hogar)
     val siguiente = recompensas.filter { it.costo > disponibles }.minByOrNull { it.costo }
     val misCanjes = Repositorio.canjesDe(yo)
-    var porCanjear by remember { mutableStateOf<Recompensa?>(null) } // 12b
-    var nuevaAbierta by remember { mutableStateOf(false) }                  // 12d
+    val reconocimientos = Repositorio.reconocimientos(hogar)
+    var porCanjear by remember { mutableStateOf<Recompensa?>(null) }
+    var nuevaAbierta by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = Color.Transparent,
@@ -123,7 +127,7 @@ fun PuntosScreen(onAtras: () -> Unit, onHistorial: () -> Unit) {
                 )
             }
 
-            Titulo("Podio de octubre")
+            Titulo("Podio de $mes")
             Podio(podio.take(3))
             if (podio.size > 3) {
                 Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerLow)) {
@@ -150,14 +154,18 @@ fun PuntosScreen(onAtras: () -> Unit, onHistorial: () -> Unit) {
 
             Titulo("Reconocimientos del mes")
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerLow)) {
-                val masActiva = hogar.miembros.maxByOrNull { Repositorio.completadasDelMes(it) }
-                val todos = listOfNotNull(
-                    masActiva?.let { Reconocimiento("Más tareas completadas", it, "${Repositorio.completadasDelMes(it)} tareas") },
-                ) + Repositorio.reconocimientos(hogar)
-                todos.forEach { (titulo, persona, motivo) ->
+                if (reconocimientos.isEmpty()) {
+                    Text(
+                        "Aún no hay reconocimientos: nadie ha completado tareas este mes.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = cs.onSurfaceVariant,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                }
+                reconocimientos.forEach { (titulo, persona, motivo) ->
                     ListItem(
                         headlineContent = { Text(titulo) },
-                        supportingContent = { Text("${persona.nombre.substringBefore(" ")} · $motivo") },
+                        supportingContent = { Text("${persona.corto} · $motivo") },
                         leadingContent = { Icon(Icons.Filled.MilitaryTech, contentDescription = null, tint = cs.tertiary) },
                         trailingContent = { Avatar(persona) },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),

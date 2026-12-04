@@ -8,7 +8,6 @@ import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
-import mx.itson.hogarea.datos.Estado
 import java.time.LocalDate
 
 @Dao
@@ -30,6 +29,9 @@ interface UsuarioDao {
 
     @Query("UPDATE usuarios SET nombre = :nombre, genero = :genero, nacimiento = :nacimiento WHERE id = :id")
     suspend fun actualizarPerfil(id: Int, nombre: String, genero: String, nacimiento: LocalDate?)
+
+    @Query("UPDATE usuarios SET recordatorios = :recordatorios, huella = :huella WHERE id = :id")
+    suspend fun actualizarPreferencias(id: Int, recordatorios: Boolean, huella: Boolean)
 }
 
 @Dao
@@ -52,8 +54,11 @@ interface HogarDao {
     @Insert
     suspend fun insertar(hogar: HogarEntidad): Long
 
-    @Query("UPDATE hogares SET nombre = :nombre, miembrosPuedenEditar = :puedenEditar, icono = :icono, color = :color WHERE id = :id")
-    suspend fun actualizar(id: Int, nombre: String, puedenEditar: Boolean, icono: Int, color: Int)
+    @Query(
+        """UPDATE hogares SET nombre = :nombre, miembrosPuedenEditar = :puedenEditar, icono = :icono, color = :color,
+           recordatorios = :recordatorios WHERE id = :id""",
+    )
+    suspend fun actualizar(id: Int, nombre: String, puedenEditar: Boolean, icono: Int, color: Int, recordatorios: Boolean)
 
     @Query("UPDATE hogares SET codigo = :codigo, codigoVence = :vence WHERE id = :id")
     suspend fun cambiarCodigo(id: Int, codigo: String, vence: LocalDate)
@@ -63,6 +68,15 @@ interface HogarDao {
 
     @Query("DELETE FROM miembros WHERE hogarId = :hogarId AND usuarioId = :usuarioId")
     suspend fun quitarMiembro(hogarId: Int, usuarioId: Int)
+
+    @Query("DELETE FROM asignaciones WHERE usuarioId = :usuarioId AND tareaId IN (SELECT id FROM tareas WHERE hogarId = :hogarId)")
+    suspend fun quitarAsignaciones(hogarId: Int, usuarioId: Int)
+
+    @Transaction
+    suspend fun sacar(hogarId: Int, usuarioId: Int) {
+        quitarAsignaciones(hogarId, usuarioId)
+        quitarMiembro(hogarId, usuarioId)
+    }
 
     @Query("UPDATE miembros SET rol = :rol WHERE hogarId = :hogarId AND usuarioId = :usuarioId")
     suspend fun cambiarRol(hogarId: Int, usuarioId: Int, rol: String)
@@ -78,6 +92,19 @@ interface HabitacionDao {
 
     @Upsert
     suspend fun guardar(habitacion: HabitacionEntidad)
+
+    @Query(
+        """UPDATE tareas SET habitacion = :nuevo,
+           tipo = CASE WHEN tipo LIKE 'Predeterminada%' THEN 'Predeterminada de ' || :nuevo ELSE tipo END
+           WHERE hogarId = :hogarId AND habitacion = :anterior""",
+    )
+    suspend fun renombrarEnTareas(hogarId: Int, anterior: String, nuevo: String)
+
+    @Transaction
+    suspend fun guardarConNombre(habitacion: HabitacionEntidad, anterior: String?) {
+        guardar(habitacion)
+        if (anterior != null && anterior != habitacion.nombre) renombrarEnTareas(habitacion.hogarId, anterior, habitacion.nombre)
+    }
 
     @Query("DELETE FROM habitaciones WHERE id = :id")
     suspend fun eliminar(id: Int)
@@ -119,18 +146,11 @@ interface TareaDao {
         return id
     }
 
-    @Query("UPDATE tareas SET estado = :estado WHERE id = :id")
-    suspend fun cambiarEstado(id: Int, estado: Estado)
+    @Query("UPDATE tareas SET pausadaDesde = :desde, pausadaHasta = :hasta WHERE id = :id")
+    suspend fun pausar(id: Int, desde: LocalDate?, hasta: LocalDate?)
 
     @Query("DELETE FROM tareas WHERE id = :id")
     suspend fun eliminar(id: Int)
-
-    @Query(
-        """UPDATE tareas SET estado = 'PENDIENTE', pausadaHasta = NULL,
-           subtitulo = habitacion || ' · ' || (SELECT nombre FROM hogares WHERE hogares.id = tareas.hogarId)
-           WHERE estado = 'PAUSADA' AND pausadaHasta IS NOT NULL AND pausadaHasta < :hoy""",
-    )
-    suspend fun reanudarVencidas(hoy: LocalDate): Int
 }
 
 @Dao
@@ -165,9 +185,6 @@ interface PuntosDao {
         agregarCanje(CanjeEntidad(usuarioId = usuarioId, recompensa = recompensa, costo = costo))
         return true
     }
-
-    @Query("SELECT * FROM reconocimientos ORDER BY id")
-    fun reconocimientos(): Flow<List<ReconocimientoEntidad>>
 }
 
 @Dao
@@ -175,8 +192,8 @@ interface HistorialDao {
     @Query("SELECT * FROM historial ORDER BY fecha DESC, id DESC")
     fun historial(): Flow<List<CompletadaEntidad>>
 
-    @Insert
-    suspend fun agregar(completada: CompletadaEntidad)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun agregar(completada: CompletadaEntidad): Long
 
     @Query("SELECT * FROM notificaciones ORDER BY fecha DESC, id DESC")
     fun notificaciones(): Flow<List<NotificacionEntidad>>
@@ -195,7 +212,7 @@ interface SemillaDao {
     @Insert suspend fun asignaciones(filas: List<AsignacionEntidad>)
     @Insert suspend fun puntos(filas: List<PuntosEntidad>)
     @Insert suspend fun recompensas(filas: List<RecompensaEntidad>)
-    @Insert suspend fun reconocimientos(filas: List<ReconocimientoEntidad>)
+    @Insert suspend fun canjes(filas: List<CanjeEntidad>)
     @Insert suspend fun historial(filas: List<CompletadaEntidad>)
     @Insert suspend fun notificaciones(filas: List<NotificacionEntidad>)
 }

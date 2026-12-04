@@ -1,7 +1,5 @@
 package mx.itson.hogarea.ui.estadisticas
 
-import androidx.annotation.DrawableRes
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,31 +45,50 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import mx.itson.hogarea.R
 import mx.itson.hogarea.datos.Repositorio
+import mx.itson.hogarea.datos.Sesion
+import mx.itson.hogarea.datos.completadasEn
+import mx.itson.hogarea.datos.cuentanTareasEnEquipo
+import mx.itson.hogarea.datos.cumplimiento
+import mx.itson.hogarea.datos.enumerar
+import mx.itson.hogarea.datos.faltantesEn
+import mx.itson.hogarea.datos.fechaCorta
+import mx.itson.hogarea.datos.periodos
+import mx.itson.hogarea.datos.porMiembro
 import mx.itson.hogarea.ui.theme.Exito
 import mx.itson.hogarea.ui.theme.ExitoOscuro
 import mx.itson.hogarea.ui.theme.FondoHogarea
 import mx.itson.hogarea.ui.theme.HogareaTheme
 import mx.itson.hogarea.ui.theme.LocalTema
-
-internal val meses = listOf("Octubre 2026", "Septiembre 2026", "Agosto 2026")
+import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun PorHogar(modifier: Modifier = Modifier) {
     val cs = MaterialTheme.colorScheme
     val verde = if (LocalTema.current.oscuro) ExitoOscuro else Exito
-    var hogar by rememberSaveable { mutableStateOf("Casa Nainari") }
-    var mes by rememberSaveable { mutableStateOf(meses.first()) }
-    var periodo by rememberSaveable { mutableIntStateOf(1) } // 0 Día, 1 Mes, 2 Año
+    val hogares = Repositorio.hogares
+    var hogarId by rememberSaveable { mutableIntStateOf(Sesion.hogarActivo.id) }
+    var granularidad by rememberSaveable { mutableIntStateOf(1) }
+    var elegido by rememberSaveable { mutableIntStateOf(0) }
     var verTodas by rememberSaveable { mutableStateOf(false) }
-    val oscuro = LocalTema.current.oscuro
+    val hogar = hogares.firstOrNull { it.id == hogarId } ?: hogares.firstOrNull()
+    if (hogar == null) {
+        SinHogar(modifier)
+        return
+    }
+
+    val hoy = LocalDate.now()
+    val historial = Repositorio.historial
+    val opciones = periodos(granularidad, historial.filter { it.hogarId == hogar.id }, hoy)
+    val periodo = opciones.getOrElse(elegido) { opciones.first() }
+    val completadas = completadasEn(historial, periodo, setOf(hogar.id))
+    val faltantes = faltantesEn(Repositorio.tareas, historial, periodo, setOf(hogar.id), hoy)
+    val miembros = porMiembro(completadas, hogar.miembros)
+    val hayDatos = completadas.isNotEmpty() || faltantes.isNotEmpty()
 
     Column(
         modifier
@@ -80,43 +97,61 @@ fun PorHogar(modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Filtro(Icons.Filled.Home, hogar, Repositorio.hogares.map { it.nombre }) { hogar = it }
-            Filtro(Icons.Filled.CalendarMonth, mes, meses) { mes = it }
+            Filtro(Icons.Filled.Home, hogar.nombre, hogares.map { it.nombre }) { hogarId = hogares[it].id }
+            Filtro(Icons.Filled.CalendarMonth, periodo.etiqueta, opciones.map { it.etiqueta }) { elegido = it }
         }
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             listOf("Día", "Mes", "Año").forEachIndexed { i, texto ->
                 SegmentedButton(
-                    selected = periodo == i,
-                    onClick = { periodo = i },
+                    selected = granularidad == i,
+                    onClick = {
+                        granularidad = i
+                        elegido = 0
+                    },
                     shape = SegmentedButtonDefaults.itemShape(index = i, count = 3),
                 ) { Text(texto) }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Indicador("42", "Completadas", cs.primary, Modifier.weight(1f))
-            Indicador("6", "No realizadas", cs.error, Modifier.weight(1f))
-            Indicador("88%", "Cumplimiento", verde, Modifier.weight(1f))
+            Indicador("${completadas.size}", "Completadas", cs.primary, Modifier.weight(1f))
+            Indicador("${faltantes.size}", "No realizadas", cs.error, Modifier.weight(1f))
+            Indicador(
+                if (hayDatos) "${cumplimiento(completadas.size, faltantes.size)}%" else "—",
+                "Cumplimiento",
+                verde,
+                Modifier.weight(1f),
+            )
         }
-        // 2.2 · Las gráficas son imágenes: en oscuro se usa su versión oscura
         TarjetaGrafica(
             "Tareas completadas por miembro",
-            "$mes · $hogar",
-            if (oscuro) R.drawable.grafica_por_miembro_oscuro else R.drawable.grafica_por_miembro,
-        )
-        TarjetaGrafica(
-            "Reparto de tareas en el hogar",
-            null,
-            if (oscuro) R.drawable.grafica_reparto_oscuro else R.drawable.grafica_reparto,
-        )
+            "${periodo.etiqueta} · ${hogar.nombre}",
+            nota = if (cuentanTareasEnEquipo(miembros, completadas.size)) "Una tarea en equipo cuenta para cada quien que la hizo." else null,
+        ) { BarrasPorMiembro(miembros) }
+        TarjetaGrafica("Reparto de tareas en el hogar", null) { BarraReparto(miembros) }
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerLow)) {
-            Row(Modifier.padding(start = 16.dp, top = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Tareas no realizadas", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                TextButton(onClick = { verTodas = !verTodas }) { Text(if (verTodas) "Ver menos" else "Ver las ${noRealizadas.size}") }
+            Row(
+                Modifier.padding(start = 16.dp, top = 8.dp, end = 8.dp).fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Tareas no realizadas", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).padding(vertical = 12.dp))
+                if (faltantes.size > 2) {
+                    TextButton(onClick = { verTodas = !verTodas }) { Text(if (verTodas) "Ver menos" else "Ver las ${faltantes.size}") }
+                }
             }
-            (if (verTodas) noRealizadas else noRealizadas.take(2)).forEach { (tarea, detalle) ->
+            if (faltantes.isEmpty()) {
+                Text(
+                    "No quedó ninguna tarea sin hacer en este periodo.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = cs.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                )
+            }
+            (if (verTodas) faltantes else faltantes.take(2)).forEach { faltante ->
                 ListItem(
-                    headlineContent = { Text(tarea) },
-                    supportingContent = { Text(detalle) },
+                    headlineContent = { Text(faltante.tarea.nombre) },
+                    supportingContent = {
+                        Text("${enumerar(faltante.quienes.map { it.corto }).ifEmpty { "Sin asignar" }} · ${fechaCorta(faltante.fecha)}")
+                    },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 )
             }
@@ -124,17 +159,19 @@ fun PorHogar(modifier: Modifier = Modifier) {
     }
 }
 
-private val noRealizadas = listOf(
-    "Limpiar el baño" to "Ángel · vie 3 oct",
-    "Sacar la basura" to "Freddy · sáb 11 oct",
-    "Trapear la cocina" to "Rubén · lun 5 oct",
-    "Tender la ropa" to "André · mié 7 oct",
-    "Sacudir muebles" to "Freddy · jue 8 oct",
-    "Lavar los trastes" to "Ángel · mar 13 oct",
-)
+@Composable
+internal fun SinHogar(modifier: Modifier = Modifier) {
+    Box(modifier.padding(24.dp), contentAlignment = Alignment.Center) {
+        Text(
+            "Cuando pertenezcas a un hogar, aquí verás sus estadísticas.",
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
 
 @Composable
-internal fun Filtro(icono: ImageVector, valor: String, opciones: List<String>, onElegir: (String) -> Unit) {
+internal fun Filtro(icono: ImageVector, valor: String, opciones: List<String>, onElegir: (Int) -> Unit) {
     var abierto by remember { mutableStateOf(false) }
     Box {
         OutlinedButton(onClick = { abierto = true }, contentPadding = PaddingValues(horizontal = 12.dp)) {
@@ -144,11 +181,11 @@ internal fun Filtro(icono: ImageVector, valor: String, opciones: List<String>, o
             Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
         }
         DropdownMenu(expanded = abierto, onDismissRequest = { abierto = false }) {
-            opciones.forEach { opcion ->
+            opciones.forEachIndexed { i, opcion ->
                 DropdownMenuItem(
                     text = { Text(opcion) },
                     onClick = {
-                        onElegir(opcion)
+                        onElegir(i)
                         abierto = false
                     },
                 )
@@ -156,7 +193,6 @@ internal fun Filtro(icono: ImageVector, valor: String, opciones: List<String>, o
         }
     }
 }
-
 
 @Composable
 internal fun Indicador(valor: String, texto: String, color: Color, modifier: Modifier = Modifier) {
@@ -167,25 +203,6 @@ internal fun Indicador(valor: String, texto: String, color: Color, modifier: Mod
                 texto,
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 16.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-
-@Composable
-internal fun TarjetaGrafica(titulo: String, subtitulo: String?, @DrawableRes imagen: Int) {
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(titulo, style = MaterialTheme.typography.titleSmall)
-            if (subtitulo != null) {
-                Text(subtitulo, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Image(
-                painter = painterResource(imagen),
-                contentDescription = titulo,
-                contentScale = ContentScale.FillWidth,
-                modifier = Modifier.fillMaxWidth(),
             )
         }
     }

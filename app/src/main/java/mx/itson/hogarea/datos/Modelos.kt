@@ -2,15 +2,18 @@ package mx.itson.hogarea.datos
 
 import java.time.LocalDate
 
-
 data class Persona(
     val id: Int,
     val nombre: String,
     val correo: String,
     val genero: String = "",
     val nacimiento: LocalDate? = null,
+    val recordatorios: Boolean = true,
+    val huella: Boolean = false,
 ) {
     val inicial: String get() = nombre.trim().take(1).uppercase()
+
+    val corto: String get() = nombre.trim().substringBefore(" ")
 
     companion object {
         val NADIE = Persona(0, "", "")
@@ -29,6 +32,7 @@ data class Hogar(
     val roles: Map<Int, String> = emptyMap(),
     val unidos: Map<Int, LocalDate> = emptyMap(),
     val codigoVence: LocalDate = LocalDate.now().plusDays(7),
+    val recordatorios: Boolean = true,
 ) {
     companion object {
         val VACIO = Hogar(
@@ -55,18 +59,17 @@ enum class Estado { PENDIENTE, COMPLETADA, PAUSADA }
 data class Tarea(
     val id: Int,
     val nombre: String,
-    val subtitulo: String,
-    val dia: String,
     val hogar: String,
     val habitacion: String,
     val asignados: List<Persona>,
-    val estado: Estado = Estado.PENDIENTE,
     val descripcion: String = "",
     val recurrencia: String = "Semanal",
     val reparto: String = "Solo una persona",
     val tipo: String = "Manual",
     val dias: Set<Int> = emptySet(),
     val fecha: LocalDate? = null,
+    val fechaInicio: LocalDate? = null,
+    val pausadaDesde: LocalDate? = null,
     val pausadaHasta: LocalDate? = null,
     val hogarId: Int = 0,
 )
@@ -78,8 +81,13 @@ data class Completada(
     val detalle: String,
     val quienes: List<Persona>,
     val puntos: Int,
-    val cuando: String,
-)
+    val fecha: LocalDate,
+    val hogarId: Int = 0,
+    val tareaId: Int? = null,
+    val ocurrencia: LocalDate? = null,
+) {
+    val dia: LocalDate get() = ocurrencia ?: fecha
+}
 
 data class Recompensa(val nombre: String, val costo: Int, val id: Int = 0)
 

@@ -4,7 +4,6 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 
-// Colores del Figma
 val LightColors = lightColorScheme(
     primary = Color(0xFF4C51C6), onPrimary = Color(0xFFFFFFFF),
     primaryContainer = Color(0xFFE0E0FF), onPrimaryContainer = Color(0xFF0C0E62),
@@ -48,6 +47,9 @@ val ExitoOscuro = Color(0xFF81C784)
 val ExitoContenedor = Color(0xFFC8E6C9)
 val ExitoContenedorOscuro = Color(0xFF1B5E20)
 val EnExitoContenedor = Color(0xFF0B3D10)
+
+val coloresGrafica = listOf(Color(0xFF4C51C6), Color(0xFF9C4323), Color(0xFF2B6CB8), Color(0xFF2E7D32))
+val coloresGraficaOscuro = listOf(Color(0xFF7F86F0), Color(0xFFD8754A), Color(0xFF4A94E0), Color(0xFF57AD5C))
 
 val FondoIndigo = Color(0xFFC9CCFB)
 val FondoIndigoOscuro = Color(0xFF262A6B)

@@ -10,6 +10,7 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -33,6 +34,7 @@ fun CampoFecha(
     fecha: LocalDate?,
     onElegir: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
+    minimo: LocalDate? = null,
 ) {
     var abierto by remember { mutableStateOf(false) }
     Box(modifier) {
@@ -48,8 +50,17 @@ fun CampoFecha(
         Box(Modifier.matchParentSize().clickable(onClickLabel = "Elegir $etiqueta") { abierto = true })
     }
     if (abierto) {
+        val limite = remember(minimo) {
+            object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean =
+                    minimo == null || utcTimeMillis >= minimo.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+
+                override fun isSelectableYear(year: Int): Boolean = minimo == null || year >= minimo.year
+            }
+        }
         val estado = rememberDatePickerState(
             initialSelectedDateMillis = fecha?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli(),
+            selectableDates = limite,
         )
         DatePickerDialog(
             onDismissRequest = { abierto = false },

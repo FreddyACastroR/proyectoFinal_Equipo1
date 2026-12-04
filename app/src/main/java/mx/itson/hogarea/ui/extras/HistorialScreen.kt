@@ -33,6 +33,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import mx.itson.hogarea.datos.Completada
 import mx.itson.hogarea.datos.Repositorio
+import mx.itson.hogarea.datos.etiquetaDia
+import mx.itson.hogarea.datos.lunesDe
 import mx.itson.hogarea.ui.componentes.Avatar
 import mx.itson.hogarea.ui.componentes.BarraSuperior
 import mx.itson.hogarea.ui.theme.EnExitoContenedor
@@ -41,12 +43,19 @@ import mx.itson.hogarea.ui.theme.ExitoContenedorOscuro
 import mx.itson.hogarea.ui.theme.FondoHogarea
 import mx.itson.hogarea.ui.theme.HogareaTheme
 import mx.itson.hogarea.ui.theme.LocalTema
+import java.time.LocalDate
 
 @Composable
 fun HistorialScreen(onAtras: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     var periodo by rememberSaveable { mutableStateOf("Esta semana") }
-    val grupos = Repositorio.historial.groupBy { it.cuando }
+    val hoy = LocalDate.now()
+    val desde = when (periodo) {
+        "Esta semana" -> lunesDe(hoy)
+        "Este mes" -> hoy.withDayOfMonth(1)
+        else -> null
+    }
+    val grupos = Repositorio.historial.filter { desde == null || it.fecha >= desde }.groupBy { it.fecha }
 
     Scaffold(
         containerColor = Color.Transparent,
@@ -64,10 +73,20 @@ fun HistorialScreen(onAtras: () -> Unit) {
                     }
                 }
             }
-            grupos.forEach { (cuando, lista) ->
+            if (grupos.isEmpty()) {
                 item {
                     Text(
-                        cuando,
+                        "Aún no hay tareas completadas en este periodo.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = cs.onSurfaceVariant,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                }
+            }
+            grupos.forEach { (fecha, lista) ->
+                item {
+                    Text(
+                        etiquetaDia(fecha, hoy = hoy),
                         style = MaterialTheme.typography.titleSmall,
                         color = cs.primary,
                         modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp),

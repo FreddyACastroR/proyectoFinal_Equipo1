@@ -4,7 +4,6 @@ import mx.itson.hogarea.datos.local.MiembroEntidad
 import mx.itson.hogarea.datos.local.PuntosEntidad
 import java.time.LocalDate
 
-// Lo que se enseña de un hogar antes de unirse
 data class HogarEncontrado(
     val id: Int,
     val nombre: String,
@@ -18,7 +17,6 @@ sealed interface ResultadoCodigo {
     data class Problema(val mensaje: String) : ResultadoCodigo
 }
 
-// Busca el código en la tabla hogares, aunque todavía no seas miembro
 suspend fun buscarHogar(codigo: String): ResultadoCodigo {
     val db = Repositorio.base
     val hogar = db.hogarDao().porCodigo(codigo.trim().uppercase())
@@ -41,11 +39,14 @@ suspend fun buscarHogar(codigo: String): ResultadoCodigo {
     )
 }
 
-// Te agrega como miembro (rol Roomie) y deja ese hogar como el activo
 suspend fun unirseAlHogar(hogarId: Int) {
     val db = Repositorio.base
+    val lista = Repositorio.cualquierHogar(hogarId)?.let {
+        avisos(it, "${Sesion.usuario.corto} se unió a ${it.nombre}", "Ya se le pueden asignar tareas")
+    }.orEmpty()
     db.hogarDao().agregarMiembro(MiembroEntidad(hogarId = hogarId, usuarioId = Sesion.usuarioId))
-    db.puntosDao().crear(PuntosEntidad(usuarioId = Sesion.usuarioId)) // si ya tenía puntos, no hace nada
+    db.puntosDao().crear(PuntosEntidad(usuarioId = Sesion.usuarioId))
+    db.historialDao().avisar(lista)
     Repositorio.esperar { Repositorio.hogares.any { it.id == hogarId } }
     Sesion.elegirHogar(hogarId)
 }

@@ -63,7 +63,7 @@ fun HogarMiembroScreen(onIrPestana: (String) -> Unit, onSalir: () -> Unit) {
     val yo = Sesion.usuario
     val cs = MaterialTheme.colorScheme
     var menuAbierto by remember { mutableStateOf(false) }
-    var confirmarSalir by remember { mutableStateOf(false) } // 08k
+    var confirmarSalir by remember { mutableStateOf(false) }
     val sinFondo = ListItemDefaults.colors(containerColor = Color.Transparent)
 
     Scaffold(
@@ -127,8 +127,8 @@ fun HogarMiembroScreen(onIrPestana: (String) -> Unit, onSalir: () -> Unit) {
                     headlineContent = { Text("Tu rol: ${Repositorio.rolDe(hogar, yo)}") },
                     supportingContent = {
                         Text(
-                            if (hogar.miembrosPuedenEditar) "Ver, crear y editar tareas, y completar las tuyas"
-                            else "Ver tareas y completar las tuyas",
+                            if (hogar.miembrosPuedenEditar) "Ver, crear y editar tareas, y completar las que te tocan"
+                            else "Ver tareas y completar las que te tocan",
                         )
                     },
                     leadingContent = { Icon(Icons.Filled.Person, contentDescription = null) },
@@ -166,7 +166,7 @@ fun HogarMiembroScreen(onIrPestana: (String) -> Unit, onSalir: () -> Unit) {
         AlertDialog(
             onDismissRequest = { confirmarSalir = false },
             title = { Text("¿Salir de ${hogar.nombre}?") },
-            text = { Text("Dejarás de ver sus tareas. Podrás volver a unirte con el código de invitación.") },
+            text = { Text("Dejarás de ver sus tareas y las que tenías quedarán sin asignar. Podrás volver a unirte con el código de invitación.") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmarSalir = false

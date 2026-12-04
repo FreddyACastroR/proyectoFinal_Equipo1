@@ -60,10 +60,10 @@ fun LoginScreen(onEntrar: () -> Unit, onOlvide: () -> Unit, onRegistro: () -> Un
     var correo by rememberSaveable { mutableStateOf("angel@correo.com") }
     var contrasena by rememberSaveable { mutableStateOf("hogarea123") }
     var verContrasena by rememberSaveable { mutableStateOf(false) }
-    var error by rememberSaveable { mutableStateOf(false) } // 01c
-    var errorCorreo by rememberSaveable { mutableStateOf(false) } // 01e
-    var errorHuella by rememberSaveable { mutableStateOf(false) } // la huella no sabe con qué cuenta entrar
-    var huella by remember { mutableStateOf(false) } // 01b
+    var error by rememberSaveable { mutableStateOf(false) }
+    var errorCorreo by rememberSaveable { mutableStateOf(false) }
+    var errorHuella by rememberSaveable { mutableStateOf(false) }
+    var huella by remember { mutableStateOf(false) }
 
     Scaffold(containerColor = Color.Transparent) { padding ->
         Column(
@@ -107,7 +107,7 @@ fun LoginScreen(onEntrar: () -> Unit, onOlvide: () -> Unit, onRegistro: () -> Un
                         { Text("Escribe un correo válido, como nombre@correo.com") }
                     }
                     errorHuella -> {
-                        { Text("Para entrar con huella, escribe el correo de tu cuenta.") }
+                        { Text("Esa cuenta no tiene encendida la entrada con huella. Entra con tu contraseña y enciéndela en Perfil, en «Entrar con huella».") }
                     }
                     else -> null
                 },
@@ -184,7 +184,6 @@ fun LoginScreen(onEntrar: () -> Unit, onOlvide: () -> Unit, onRegistro: () -> Un
             onCancelar = { huella = false },
             onSensor = {
                 huella = false
-                // La huella confirma que eres tú; el correo escrito dice con qué cuenta de Room entrar
                 if (Sesion.entrarConHuella(correo)) onEntrar() else errorHuella = true
             },
             textoCancelar = "Usar contraseña",

@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Weekend
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -48,7 +49,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import mx.itson.hogarea.datos.Repositorio
 import mx.itson.hogarea.datos.Sesion
+import mx.itson.hogarea.datos.UNA_VEZ
+import mx.itson.hogarea.datos.letrasDia
 import mx.itson.hogarea.datos.nombresDia
+import mx.itson.hogarea.datos.puedeEditarTareas
+import mx.itson.hogarea.datos.recurrencias
 import mx.itson.hogarea.ui.componentes.BarraSuperior
 import mx.itson.hogarea.ui.componentes.CampoFecha
 import mx.itson.hogarea.ui.componentes.CampoSelector
@@ -57,27 +62,38 @@ import mx.itson.hogarea.ui.theme.HogareaTheme
 import java.time.LocalDate
 
 internal object BorradorTarea {
+    var hogarId = 0
     var predeterminada = false
     var nombre = ""
     var descripcion = ""
-    var habitacion = "Sala"
+    var habitacion = SIN_HABITACION
     var dias: Set<Int> = emptySet()
     var fecha: LocalDate? = null
     var recurrencia = "Semanal"
 }
 
+private const val SIN_HABITACION = "Toda la casa"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NuevaTareaScreen(id: Int?, onCancelar: () -> Unit, onSiguiente: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val original = remember(id) { id?.let { Repositorio.tarea(it) } }
-    val habitaciones = Repositorio.habitacionesDe(original?.hogarId ?: Sesion.hogarActivo.id)
     val editar = original != null
+    val editables = Repositorio.hogares.filter { puedeEditarTareas(it) }
+    var hogarId by rememberSaveable {
+        mutableIntStateOf(
+            original?.hogarId ?: (Sesion.hogarActivo.takeIf { puedeEditarTareas(it) } ?: editables.firstOrNull())?.id ?: 0,
+        )
+    }
+    val hogar = Repositorio.hogar(hogarId)
+    val habitaciones = Repositorio.habitacionesDe(hogarId)
     var predeterminada by rememberSaveable { mutableStateOf(original?.tipo?.startsWith("Predeterminada") ?: false) }
     var nombre by rememberSaveable { mutableStateOf(original?.nombre ?: "") }
     var descripcion by rememberSaveable { mutableStateOf(original?.descripcion ?: "") }
-    var habitacion by rememberSaveable { mutableStateOf(original?.habitacion ?: "Sala") }
+    var habitacion by rememberSaveable {
+        mutableStateOf(original?.habitacion ?: habitaciones.firstOrNull()?.nombre ?: SIN_HABITACION)
+    }
     var elegida by rememberSaveable { mutableStateOf(if (predeterminada) original?.nombre ?: "" else "") }
     var dias by rememberSaveable { mutableStateOf(original?.dias ?: emptySet()) }
     var fecha by rememberSaveable { mutableStateOf(original?.fecha) }
@@ -108,13 +124,14 @@ fun NuevaTareaScreen(id: Int?, onCancelar: () -> Unit, onSiguiente: () -> Unit) 
                 onIzq = onCancelar,
                 textoDer = "Siguiente",
                 onDer = {
+                    BorradorTarea.hogarId = hogarId
                     BorradorTarea.predeterminada = predeterminada
                     BorradorTarea.nombre = if (predeterminada) elegida else nombre.trim()
                     BorradorTarea.descripcion = descripcion.trim()
                     BorradorTarea.habitacion = habitacion
                     BorradorTarea.dias = if (predeterminada) dias else emptySet()
                     BorradorTarea.fecha = if (predeterminada) null else fecha
-                    BorradorTarea.recurrencia = if (predeterminada) recurrencias[recurrencia] else "Una sola vez"
+                    BorradorTarea.recurrencia = if (predeterminada) recurrencias[recurrencia] else UNA_VEZ
                     onSiguiente()
                 },
                 derHabilitado = completo,
@@ -129,6 +146,22 @@ fun NuevaTareaScreen(id: Int?, onCancelar: () -> Unit, onSiguiente: () -> Unit) 
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            if (!editar && editables.size > 1) {
+                CampoSelector(
+                    etiqueta = "Hogar",
+                    valor = hogar.nombre,
+                    opciones = editables.map { it.nombre },
+                    onElegir = { elegido ->
+                        val nuevo = editables.firstOrNull { it.nombre == elegido } ?: return@CampoSelector
+                        if (nuevo.id != hogarId) {
+                            hogarId = nuevo.id
+                            habitacion = Repositorio.habitacionesDe(nuevo.id).firstOrNull()?.nombre ?: SIN_HABITACION
+                            elegida = ""
+                        }
+                    },
+                    icono = Icons.Filled.Home,
+                )
+            }
             Etiqueta("Tipo de tarea")
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 listOf("Manual", "Predeterminada").forEachIndexed { i, texto ->
@@ -171,8 +204,7 @@ fun NuevaTareaScreen(id: Int?, onCancelar: () -> Unit, onSiguiente: () -> Unit) 
                 icono = Icons.Filled.Weekend,
             )
             if (!predeterminada) {
-
-                CampoFecha("Fecha", fecha, { fecha = it }, Modifier.fillMaxWidth())
+                CampoFecha("Fecha", fecha, { fecha = it }, Modifier.fillMaxWidth(), minimo = LocalDate.now())
             } else {
                 val lista = habitaciones.firstOrNull { it.nombre == habitacion }?.predeterminadas.orEmpty()
                 Etiqueta("Elige una tarea predeterminada de $habitacion")
@@ -225,9 +257,6 @@ fun NuevaTareaScreen(id: Int?, onCancelar: () -> Unit, onSiguiente: () -> Unit) 
         }
     }
 }
-
-private val letrasDia = listOf("L", "M", "M", "J", "V", "S", "D")
-private val recurrencias = listOf("Semanal", "Cada 15 días", "Mensual")
 
 @Composable
 private fun Etiqueta(texto: String) {

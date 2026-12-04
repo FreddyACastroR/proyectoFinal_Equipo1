@@ -19,10 +19,9 @@ import androidx.room.TypeConverters
         CanjeEntidad::class,
         CompletadaEntidad::class,
         NotificacionEntidad::class,
-        ReconocimientoEntidad::class,
         SesionEntidad::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 @TypeConverters(Convertidores::class)
@@ -42,6 +41,7 @@ abstract class HogareaDatabase : RoomDatabase() {
 
         fun obtener(context: Context): HogareaDatabase = instancia ?: synchronized(this) {
             instancia ?: Room.databaseBuilder(context.applicationContext, HogareaDatabase::class.java, "hogarea.db")
+                .addMigrations(MIGRACION_1_2)
                 .build()
                 .also { instancia = it }
         }

@@ -28,20 +28,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import mx.itson.hogarea.datos.Tarea
+import mx.itson.hogarea.datos.enumerar
 import mx.itson.hogarea.ui.componentes.CampoFecha
 import java.time.LocalDate
 
-private val hoy: LocalDate = LocalDate.of(2026, 11, 24)
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HojaPausar(tarea: Tarea, onCancelar: () -> Unit, onPausar: (LocalDate) -> Unit) {
+fun HojaPausar(tarea: Tarea, onCancelar: () -> Unit, onPausar: (LocalDate, LocalDate) -> Unit) {
+    val hoy = remember { LocalDate.now() }
     var desde by remember { mutableStateOf(hoy) }
     var hasta by remember { mutableStateOf(hoy.plusWeeks(1)) }
     val periodos = listOf("1 semana" to desde.plusWeeks(1), "2 semanas" to desde.plusWeeks(2), "1 mes" to desde.plusMonths(1))
     val valido = !hasta.isBefore(desde)
-    val nombres = tarea.asignados.map { it.nombre.substringBefore(" ") }
-    val quienes = if (nombres.size == 1) nombres.first() else nombres.dropLast(1).joinToString(", ") + " ni para " + nombres.last()
+    val quienes = enumerar(tarea.asignados.map { it.corto }).ifEmpty { "nadie" }
 
     ModalBottomSheet(onDismissRequest = onCancelar) {
         Column(
@@ -50,7 +49,7 @@ fun HojaPausar(tarea: Tarea, onCancelar: () -> Unit, onPausar: (LocalDate) -> Un
         ) {
             Text("Pausar tarea", style = MaterialTheme.typography.headlineSmall)
             Text(
-                "Mientras esté pausada, “${tarea.nombre}” no aparecerá como pendiente para $quienes.",
+                "Mientras esté pausada, “${tarea.nombre}” no contará como pendiente para $quienes.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -70,8 +69,8 @@ fun HojaPausar(tarea: Tarea, onCancelar: () -> Unit, onPausar: (LocalDate) -> Un
                 }
             }
 
-            CampoFecha("Desde", desde, { desde = it }, Modifier.fillMaxWidth())
-            CampoFecha("Hasta", hasta, { hasta = it }, Modifier.fillMaxWidth())
+            CampoFecha("Desde", desde, { desde = it }, Modifier.fillMaxWidth(), minimo = hoy)
+            CampoFecha("Hasta", hasta, { hasta = it }, Modifier.fillMaxWidth(), minimo = hoy)
             if (!valido) {
                 Text(
                     "«Hasta» no puede ser anterior a «Desde».",
@@ -82,7 +81,7 @@ fun HojaPausar(tarea: Tarea, onCancelar: () -> Unit, onPausar: (LocalDate) -> Un
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onCancelar) { Text("Cancelar") }
                 Spacer(Modifier.width(8.dp))
-                Button(onClick = { onPausar(hasta) }, enabled = valido) {
+                Button(onClick = { onPausar(desde, hasta) }, enabled = valido) {
                     Icon(Icons.Filled.Pause, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("Pausar")

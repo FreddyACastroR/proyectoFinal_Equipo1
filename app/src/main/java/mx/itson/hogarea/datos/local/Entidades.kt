@@ -1,5 +1,6 @@
 package mx.itson.hogarea.datos.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -11,10 +12,12 @@ import java.time.LocalDate
 data class UsuarioEntidad(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
     val nombre: String,
-    val correo: String,                 // siempre en minúsculas
-    val contrasena: String,             // SHA-256 de la contraseña, nunca el texto
+    val correo: String,
+    val contrasena: String,
     val genero: String = "",
     val nacimiento: LocalDate? = null,
+    @ColumnInfo(defaultValue = "1") val recordatorios: Boolean = true,
+    @ColumnInfo(defaultValue = "0") val huella: Boolean = false,
 )
 
 @Entity(
@@ -31,6 +34,7 @@ data class HogarEntidad(
     val miembrosPuedenEditar: Boolean,
     val icono: Int = 0,
     val color: Int = 0,
+    @ColumnInfo(defaultValue = "1") val recordatorios: Boolean = true,
 )
 
 @Entity(
@@ -72,8 +76,8 @@ data class TareaEntidad(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
     val hogarId: Int,
     val nombre: String,
-    val subtitulo: String,
-    val dia: String,
+    val subtitulo: String = "",
+    val dia: String = "",
     val habitacion: String,
     val estado: Estado = Estado.PENDIENTE,
     val descripcion: String = "",
@@ -83,6 +87,8 @@ data class TareaEntidad(
     val dias: Set<Int> = emptySet(),
     val fecha: LocalDate? = null,
     val pausadaHasta: LocalDate? = null,
+    val fechaInicio: LocalDate? = null,
+    val pausadaDesde: LocalDate? = null,
 )
 
 @Entity(
@@ -134,8 +140,11 @@ data class CanjeEntidad(
 
 @Entity(
     tableName = "historial",
-    foreignKeys = [ForeignKey(entity = HogarEntidad::class, parentColumns = ["id"], childColumns = ["hogarId"], onDelete = ForeignKey.CASCADE)],
-    indices = [Index("hogarId")],
+    foreignKeys = [
+        ForeignKey(entity = HogarEntidad::class, parentColumns = ["id"], childColumns = ["hogarId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = TareaEntidad::class, parentColumns = ["id"], childColumns = ["tareaId"], onDelete = ForeignKey.SET_NULL),
+    ],
+    indices = [Index("hogarId"), Index(value = ["tareaId", "ocurrencia"], unique = true)],
 )
 data class CompletadaEntidad(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
@@ -145,6 +154,8 @@ data class CompletadaEntidad(
     val quienes: List<Int>,
     val puntos: Int,
     val fecha: LocalDate = LocalDate.now(),
+    val tareaId: Int? = null,
+    val ocurrencia: LocalDate? = null,
 )
 
 @Entity(
@@ -154,23 +165,11 @@ data class CompletadaEntidad(
 )
 data class NotificacionEntidad(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
-    val usuarioId: Int,                 // para quién es
+    val usuarioId: Int,
     val titulo: String,
     val detalle: String,
     val hora: String,
     val fecha: LocalDate = LocalDate.now(),
-)
-
-@Entity(
-    tableName = "reconocimientos",
-    foreignKeys = [ForeignKey(entity = UsuarioEntidad::class, parentColumns = ["id"], childColumns = ["usuarioId"], onDelete = ForeignKey.CASCADE)],
-    indices = [Index("usuarioId")],
-)
-data class ReconocimientoEntidad(
-    @PrimaryKey(autoGenerate = true) val id: Int = 0,
-    val titulo: String,
-    val usuarioId: Int,
-    val motivo: String,
 )
 
 @Entity(tableName = "sesion")
@@ -178,5 +177,5 @@ data class SesionEntidad(
     @PrimaryKey val id: Int = 1,
     val usuarioId: Int? = null,
     val hogarActivoId: Int? = null,
-    val temaOscuro: Boolean? = null,    // null = seguir el modo del celular
+    val temaOscuro: Boolean? = null,
 )

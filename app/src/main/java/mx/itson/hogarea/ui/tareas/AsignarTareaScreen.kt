@@ -13,12 +13,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -40,21 +44,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import mx.itson.hogarea.datos.DIVIDIR_AL_AZAR
+import mx.itson.hogarea.datos.DIVIDIR_MANUAL
+import mx.itson.hogarea.datos.EN_EQUIPO
 import mx.itson.hogarea.datos.Persona
 import mx.itson.hogarea.datos.Repositorio
+import mx.itson.hogarea.datos.SOLO_UNA_PERSONA
 import mx.itson.hogarea.datos.Sesion
 import mx.itson.hogarea.datos.Tarea
+import mx.itson.hogarea.datos.aQuienLeToca
 import mx.itson.hogarea.datos.avisarAsignados
-import mx.itson.hogarea.datos.nombresDia
-import mx.itson.hogarea.datos.textoDias
+import mx.itson.hogarea.datos.fechaCorta
+import mx.itson.hogarea.datos.porTurnos
+import mx.itson.hogarea.datos.proximas
 import mx.itson.hogarea.ui.componentes.Avatar
 import mx.itson.hogarea.ui.componentes.BarraSuperior
 import mx.itson.hogarea.ui.theme.FondoHogarea
 import mx.itson.hogarea.ui.theme.HogareaTheme
-import java.time.format.DateTimeFormatter
-import java.util.Locale
-
-private val formatoFecha = DateTimeFormatter.ofPattern("EEE d MMM", Locale("es", "MX"))
+import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,23 +69,60 @@ fun AsignarTareaScreen(id: Int?, onAtras: () -> Unit, onGuardar: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val original = remember(id) { id?.let { Repositorio.tarea(it) } }
     val editar = original != null
-    val hogar = original?.let { Repositorio.hogar(it.hogarId) } ?: Sesion.hogarActivo
     val borrador = BorradorTarea
-    val inicial = original?.asignados ?: listOf(Sesion.usuario)
-    val elegidos = remember { mutableStateListOf<Persona>().apply { addAll(inicial) } }
-    var porTurnos by rememberSaveable { mutableStateOf(original?.reparto?.startsWith("En equipo") != true) }
-    var alAzar by rememberSaveable { mutableStateOf(true) }
-    var revuelto by remember { mutableStateOf<List<Persona>?>(null) }
-    val base = revuelto ?: inicial
-    val orden = base.filter { it in elegidos } + elegidos.filter { it !in base }
+    val hogar = Repositorio.hogar(original?.hogarId ?: borrador.hogarId).takeIf { it.id != 0 } ?: Sesion.hogarActivo
+    val hoy = LocalDate.now()
+    val recurrente = borrador.dias.isNotEmpty()
+    val elegidos = remember { mutableStateListOf<Persona>().apply { addAll(original?.asignados ?: listOf(Sesion.usuario)) } }
+    var porTurnos by rememberSaveable { mutableStateOf(original?.reparto?.startsWith(EN_EQUIPO) != true) }
+    var alAzar by rememberSaveable { mutableStateOf(original?.reparto == DIVIDIR_AL_AZAR) }
 
-    val diasOrdenados = borrador.dias.sorted()
-    val turnos = if (diasOrdenados.isNotEmpty()) {
-        List(3) { nombresDia[diasOrdenados[it % diasOrdenados.size]] }
-    } else {
-        listOfNotNull(borrador.fecha?.format(formatoFecha))
+    val reparto = when {
+        elegidos.size <= 1 -> SOLO_UNA_PERSONA
+        recurrente && porTurnos -> if (alAzar) DIVIDIR_AL_AZAR else DIVIDIR_MANUAL
+        else -> EN_EQUIPO
     }
-    val cuando = if (diasOrdenados.isNotEmpty()) textoDias(borrador.dias) else turnos.firstOrNull().orEmpty()
+    val nueva = Tarea(
+        id = original?.id ?: 0,
+        nombre = borrador.nombre,
+        hogar = hogar.nombre,
+        habitacion = borrador.habitacion,
+        asignados = elegidos.toList(),
+        descripcion = borrador.descripcion,
+        recurrencia = borrador.recurrencia,
+        reparto = reparto,
+        tipo = if (borrador.predeterminada) "Predeterminada de ${borrador.habitacion}" else "Manual",
+        dias = borrador.dias,
+        fecha = borrador.fecha,
+        fechaInicio = hoy,
+        pausadaDesde = original?.pausadaDesde,
+        pausadaHasta = original?.pausadaHasta,
+        hogarId = hogar.id,
+    )
+    val mismosTurnos = original != null && original.dias == nueva.dias && original.fecha == nueva.fecha &&
+        original.recurrencia == nueva.recurrencia && original.reparto == nueva.reparto &&
+        original.asignados.map { it.id } == nueva.asignados.map { it.id }
+    val tarea = if (mismosTurnos) nueva.copy(fechaInicio = original?.fechaInicio ?: hoy) else nueva
+    val proximos = if (tarea.porTurnos) proximas(tarea, hoy, 4) else emptyList()
+
+    fun revolver() {
+        val antes = elegidos.toList()
+        var despues = antes.shuffled()
+        var intentos = 0
+        while (despues == antes && antes.size > 1 && intentos < 10) {
+            despues = antes.shuffled()
+            intentos++
+        }
+        elegidos.clear()
+        elegidos.addAll(despues)
+    }
+
+    fun mover(posicion: Int, pasos: Int) {
+        val destino = posicion + pasos
+        if (destino !in elegidos.indices) return
+        val persona = elegidos.removeAt(posicion)
+        elegidos.add(destino, persona)
+    }
 
     Scaffold(
         containerColor = Color.Transparent,
@@ -103,37 +147,12 @@ fun AsignarTareaScreen(id: Int?, onAtras: () -> Unit, onGuardar: () -> Unit) {
                 onIzq = onAtras,
                 textoDer = if (editar) "Guardar cambios" else "Guardar tarea",
                 onDer = {
-                    val reparto = when {
-                        orden.size == 1 -> "Solo una persona"
-                        porTurnos -> "Dividir días · ${if (alAzar) "al azar" else "manual"}"
-                        else -> "En equipo"
-                    }
-                    Repositorio.guardarTarea(
-                        Tarea(
-                            id = original?.id ?: 0, // 0 = nueva: Room le da su id
-                            nombre = borrador.nombre,
-                            subtitulo = "${borrador.habitacion} · ${hogar.nombre}",
-                            dia = original?.dia ?: cuando,
-                            hogar = hogar.nombre,
-                            habitacion = borrador.habitacion,
-                            asignados = orden,
-                            estado = original?.estado ?: mx.itson.hogarea.datos.Estado.PENDIENTE,
-                            descripcion = borrador.descripcion,
-                            recurrencia = borrador.recurrencia,
-                            reparto = reparto,
-                            tipo = if (borrador.predeterminada) "Predeterminada de ${borrador.habitacion}" else "Manual",
-                            dias = borrador.dias,
-                            fecha = borrador.fecha,
-                            pausadaHasta = original?.pausadaHasta,
-                            hogarId = hogar.id,
-                        ),
-                    )
-                    // Al editar, solo se avisa a quien no estaba asignado antes
-                    val nuevos = orden.filter { persona -> original?.asignados?.none { it.id == persona.id } ?: true }
-                    avisarAsignados(borrador.nombre, hogar, nuevos)
+                    Repositorio.guardarTarea(tarea)
+                    val nuevos = tarea.asignados.filter { persona -> original?.asignados?.none { it.id == persona.id } ?: true }
+                    avisarAsignados(tarea.nombre, hogar, nuevos)
                     onGuardar()
                 },
-                derHabilitado = orden.isNotEmpty(),
+                derHabilitado = elegidos.isNotEmpty() && borrador.nombre.isNotBlank(),
             )
         },
     ) { padding ->
@@ -142,16 +161,20 @@ fun AsignarTareaScreen(id: Int?, onAtras: () -> Unit, onGuardar: () -> Unit) {
                 .padding(padding)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
+                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text("Miembros asignados (uno o varios)", style = MaterialTheme.typography.titleSmall)
             hogar.miembros.chunked(2).forEach { fila ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     fila.forEach { persona ->
-                        val marcado = persona in elegidos
+                        val marcado = elegidos.any { it.id == persona.id }
+                        val alternar = {
+                            if (marcado) elegidos.removeAll { it.id == persona.id } else elegidos.add(persona)
+                            Unit
+                        }
                         Card(
-                            onClick = { if (marcado) elegidos.remove(persona) else elegidos.add(persona) },
+                            onClick = alternar,
                             modifier = Modifier.weight(1f),
                             colors = CardDefaults.cardColors(
                                 containerColor = if (marcado) cs.secondaryContainer else cs.surfaceContainerLow,
@@ -161,54 +184,104 @@ fun AsignarTareaScreen(id: Int?, onAtras: () -> Unit, onGuardar: () -> Unit) {
                                 Avatar(persona)
                                 Spacer(Modifier.width(8.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text(persona.nombre.substringBefore(" "), style = MaterialTheme.typography.titleSmall)
+                                    Text(persona.corto, style = MaterialTheme.typography.titleSmall)
                                     Text(
-                                        if (persona == hogar.creador) "Administrador" else Repositorio.rolDe(hogar, persona),
+                                        if (persona.id == hogar.creador.id) "Administrador" else Repositorio.rolDe(hogar, persona),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = cs.onSurfaceVariant,
                                     )
                                 }
-                                Checkbox(
-                                    checked = marcado,
-                                    onCheckedChange = { if (it) elegidos.add(persona) else elegidos.remove(persona) },
-                                )
+                                Checkbox(checked = marcado, onCheckedChange = { alternar() })
                             }
                         }
                     }
+                    if (fila.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
-            Text("¿Cómo se reparten?", style = MaterialTheme.typography.titleSmall)
-            OpcionReparto("En equipo", "Todos la hacen juntos el mismo día.", !porTurnos) { porTurnos = false }
-            OpcionReparto("Dividir días (turnos)", "Se turnan: cada vez le toca a uno.", porTurnos) { porTurnos = true }
-            if (porTurnos && orden.size > 1 && turnos.isNotEmpty()) {
+            if (elegidos.size > 1 && !recurrente) {
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerLow)) {
+                    Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Icon(Icons.Filled.Info, contentDescription = null, tint = cs.onSurfaceVariant)
+                        Text(
+                            "Una tarea de una sola fecha no se divide en turnos: la hacen en equipo ese día.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = cs.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+            if (elegidos.size > 1 && recurrente) {
+                Text("¿Cómo se reparten?", style = MaterialTheme.typography.titleSmall)
+                OpcionReparto("En equipo", "Todos la hacen juntos el mismo día.", !porTurnos) { porTurnos = false }
+                OpcionReparto("Dividir días (turnos)", "Se turnan: cada vez le toca a uno.", porTurnos) { porTurnos = true }
+            }
+            if (tarea.porTurnos) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Orden de los turnos", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { revuelto = elegidos.shuffled() }) {
-                        Icon(Icons.Filled.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Sortear de nuevo")
+                    if (alAzar) {
+                        TextButton(onClick = { revolver() }) {
+                            Icon(Icons.Filled.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Sortear de nuevo")
+                        }
                     }
                 }
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     listOf("Manual", "Al azar").forEachIndexed { i, texto ->
                         SegmentedButton(
                             selected = alAzar == (i == 1),
-                            onClick = { alAzar = i == 1 },
+                            onClick = {
+                                if (i == 1 && !alAzar) revolver()
+                                alAzar = i == 1
+                            },
                             shape = SegmentedButtonDefaults.itemShape(index = i, count = 2),
                         ) { Text(texto) }
                     }
                 }
+                Text(
+                    if (alAzar) "El orden se sorteó. Puedes sortear de nuevo." else "Va en el orden en que marcaste a cada persona. Usa las flechas para cambiarlo.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = cs.onSurfaceVariant,
+                )
                 Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerLow)) {
-                    turnos.forEachIndexed { i, turno ->
-                        val persona = orden[i % orden.size]
+                    elegidos.forEachIndexed { i, persona ->
+                        Row(
+                            Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("${i + 1}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(28.dp))
+                            Avatar(persona)
+                            Spacer(Modifier.width(12.dp))
+                            Text(persona.corto, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                            if (!alAzar) {
+                                IconButton(onClick = { mover(i, -1) }, enabled = i > 0) {
+                                    Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Subir a ${persona.corto}")
+                                }
+                                IconButton(onClick = { mover(i, 1) }, enabled = i < elegidos.lastIndex) {
+                                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Bajar a ${persona.corto}")
+                                }
+                            } else {
+                                Spacer(Modifier.size(48.dp))
+                            }
+                        }
+                    }
+                }
+                Text("Próximos turnos", style = MaterialTheme.typography.titleSmall)
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerLow)) {
+                    proximos.forEach { dia ->
+                        val persona = aQuienLeToca(tarea, dia).firstOrNull() ?: return@forEach
                         Row(
                             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(turno, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(104.dp))
+                            Text(
+                                if (dia == hoy) "Hoy" else fechaCorta(dia),
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.width(104.dp),
+                            )
                             Avatar(persona)
                             Spacer(Modifier.width(12.dp))
-                            Text(persona.nombre.substringBefore(" "), style = MaterialTheme.typography.bodyLarge)
+                            Text(persona.corto, style = MaterialTheme.typography.bodyLarge)
                         }
                     }
                 }

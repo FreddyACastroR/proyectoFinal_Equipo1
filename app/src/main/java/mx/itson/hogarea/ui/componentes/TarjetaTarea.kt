@@ -22,16 +22,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import mx.itson.hogarea.datos.Estado
-import mx.itson.hogarea.datos.Tarea
+import mx.itson.hogarea.datos.Persona
+import mx.itson.hogarea.datos.Turno
+import mx.itson.hogarea.datos.fechaCorta
+import mx.itson.hogarea.datos.lugarDe
+import mx.itson.hogarea.datos.textoTurno
 
-// La tarjeta de tarea pendiente, pausada o completada
 @Composable
-fun TarjetaTarea(tarea: Tarea, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun TarjetaTarea(turno: Turno, yo: Persona, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val cs = MaterialTheme.colorScheme
-    val (icono, color) = when (tarea.estado) {
+    val tarea = turno.tarea
+    val (icono, color) = when (turno.estado) {
         Estado.COMPLETADA -> Icons.Filled.CheckCircle to cs.primary
         Estado.PAUSADA -> Icons.Filled.Pause to cs.tertiary
         Estado.PENDIENTE -> Icons.Outlined.RadioButtonUnchecked to cs.onSurfaceVariant
+    }
+    val hasta = tarea.pausadaHasta
+    val detalle = if (turno.estado == Estado.PAUSADA && hasta != null) {
+        "Pausada hasta el ${fechaCorta(hasta)}"
+    } else {
+        "${lugarDe(tarea)} · ${textoTurno(turno, yo)}"
     }
     Card(
         onClick = onClick,
@@ -45,16 +55,17 @@ fun TarjetaTarea(tarea: Tarea, onClick: () -> Unit, modifier: Modifier = Modifie
                 Text(
                     tarea.nombre,
                     style = MaterialTheme.typography.titleMedium,
-                    textDecoration = if (tarea.estado == Estado.COMPLETADA) TextDecoration.LineThrough else null,
+                    textDecoration = if (turno.estado == Estado.COMPLETADA) TextDecoration.LineThrough else null,
                 )
                 Text(
-                    tarea.subtitulo,
+                    detalle,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = if (tarea.estado == Estado.PAUSADA) cs.tertiary else cs.onSurfaceVariant,
+                    color = if (turno.estado == Estado.PAUSADA) cs.tertiary else cs.onSurfaceVariant,
                 )
             }
+            Spacer(Modifier.width(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                tarea.asignados.forEach { Avatar(it) }
+                turno.quienes.take(3).forEach { Avatar(it) }
             }
         }
     }
