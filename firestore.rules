@@ -1,0 +1,44 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function conSesion() {
+      return request.auth != null;
+    }
+
+    function esMiembro(hogar) {
+      return conSesion()
+        && request.auth.uid in get(/databases/$(db)/documents/hogares/$(hogar)).data.miembrosIds;
+    }
+
+    function perfilValido() {
+      return request.resource.data.keys().hasOnly(
+          ['nombre', 'correo', 'genero', 'nacimiento', 'recordatorios', 'temaOscuro', 'hogarActivoId'])
+        && request.resource.data.correo == request.auth.token.email;
+    }
+
+    match /usuarios/{uid} {
+      allow read: if conSesion() && request.auth.uid == uid;
+      allow create, update: if conSesion() && request.auth.uid == uid && perfilValido();
+      allow delete: if false;
+
+      match /avisos/{aviso} {
+        allow read: if conSesion() && request.auth.uid == uid;
+        allow write: if false;
+      }
+    }
+
+    match /hogares/{hogar} {
+      allow read: if conSesion() && request.auth.uid in resource.data.miembrosIds;
+      allow write: if false;
+
+      match /{coleccion}/{documento} {
+        allow read: if esMiembro(hogar);
+        allow write: if false;
+      }
+    }
+
+    match /codigos/{codigo} {
+      allow read, write: if false;
+    }
+  }
+}

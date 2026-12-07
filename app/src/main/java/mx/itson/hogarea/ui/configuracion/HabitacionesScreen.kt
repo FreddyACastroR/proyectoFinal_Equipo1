@@ -18,7 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import mx.itson.hogarea.datos.Repositorio
-import mx.itson.hogarea.datos.iconosHabitacion
+import mx.itson.hogarea.ui.componentes.iconosHabitacion
 import mx.itson.hogarea.ui.theme.LocalTema
 import mx.itson.hogarea.ui.theme.coloresEtiqueta
 import androidx.compose.material.icons.Icons
@@ -53,14 +53,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import mx.itson.hogarea.datos.Habitacion
+import mx.itson.hogarea.dominio.modelo.Habitacion
 import mx.itson.hogarea.ui.componentes.BarraSuperior
-import mx.itson.hogarea.ui.componentes.HojaHuella
+import mx.itson.hogarea.ui.componentes.ConfirmacionConHuella
 import mx.itson.hogarea.ui.theme.FondoHogarea
 import mx.itson.hogarea.ui.theme.HogareaTheme
 
 @Composable
-fun HabitacionesScreen(onAtras: () -> Unit, onEditar: (id: Int, agregarTarea: Boolean) -> Unit, onAgregar: () -> Unit) {
+fun HabitacionesScreen(onAtras: () -> Unit, onEditar: (id: String, agregarTarea: Boolean) -> Unit, onAgregar: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     var aEliminar by remember { mutableStateOf<Habitacion?>(null) }
     Scaffold(
@@ -100,11 +100,11 @@ fun HabitacionesScreen(onAtras: () -> Unit, onEditar: (id: Int, agregarTarea: Bo
     }
 
     aEliminar?.let { h ->
-        HojaHuella(
+        ConfirmacionConHuella(
             titulo = "Eliminar “${h.nombre}”",
-            texto = "También se eliminarán sus ${h.predeterminadas.size} tareas predeterminadas. Usa tu huella para confirmar.",
+            texto = "También se eliminarán sus ${h.predeterminadas.size} tareas predeterminadas.",
             onCancelar = { aEliminar = null },
-            onSensor = {
+            onConfirmar = {
                 Repositorio.eliminarHabitacion(h.id)
                 aEliminar = null
             },

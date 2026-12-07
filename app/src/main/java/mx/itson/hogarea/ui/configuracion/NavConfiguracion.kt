@@ -46,19 +46,19 @@ fun NavGraphBuilder.configuracion(nav: NavController) {
             onMiembro = { persona -> nav.navigate(Rutas.miembro(persona.id)) },
         )
     }
-    composable(Rutas.MIEMBRO, arguments = listOf(navArgument("id") { type = NavType.IntType })) { entrada ->
-        val persona = Repositorio.usuario(entrada.arguments?.getInt("id") ?: 0) ?: return@composable
+    composable(Rutas.MIEMBRO, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entrada ->
+        val persona = Repositorio.usuario(entrada.arguments?.getString("id").orEmpty()) ?: return@composable
         MiembroScreen(persona = persona, onAtras = { nav.popBackStack() })
     }
     composable(
         Rutas.EDITAR_HABITACION + "?tarea={tarea}",
         arguments = listOf(
-            navArgument("id") { type = NavType.IntType },
+            navArgument("id") { type = NavType.StringType },
             navArgument("tarea") { type = NavType.BoolType; defaultValue = false },
         ),
     ) { entrada ->
         HabitacionFormScreen(
-            id = entrada.arguments?.getInt("id"),
+            id = entrada.arguments?.getString("id"),
             agregarTarea = entrada.arguments?.getBoolean("tarea") ?: false,
             onAtras = { nav.popBackStack() },
         )

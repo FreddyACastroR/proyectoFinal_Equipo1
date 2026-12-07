@@ -1,7 +1,5 @@
 package mx.itson.hogarea.datos
 
-import android.content.Context
-import android.util.Log
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -11,75 +9,92 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import mx.itson.hogarea.datos.local.CanjeEntidad
-import mx.itson.hogarea.datos.local.DatosIniciales
-import mx.itson.hogarea.datos.local.HabitacionEntidad
-import mx.itson.hogarea.datos.local.HogarEntidad
-import mx.itson.hogarea.datos.local.HogareaDatabase
-import mx.itson.hogarea.datos.local.MiembroEntidad
-import mx.itson.hogarea.datos.local.RecompensaEntidad
-import mx.itson.hogarea.datos.local.TareaEntidad
-import mx.itson.hogarea.datos.local.UsuarioEntidad
+import mx.itson.hogarea.Contenedor
+import mx.itson.hogarea.dominio.modelo.Aviso
+import mx.itson.hogarea.dominio.modelo.Canje
+import mx.itson.hogarea.dominio.modelo.Completada
+import mx.itson.hogarea.dominio.modelo.Estado
+import mx.itson.hogarea.dominio.modelo.Habitacion
+import mx.itson.hogarea.dominio.modelo.Hogar
+import mx.itson.hogarea.dominio.modelo.Persona
+import mx.itson.hogarea.dominio.modelo.Recompensa
+import mx.itson.hogarea.dominio.modelo.Reconocimiento
+import mx.itson.hogarea.dominio.modelo.Tarea
+import mx.itson.hogarea.dominio.modelo.Turno
+import mx.itson.hogarea.dominio.reglas.Ventana
+import mx.itson.hogarea.dominio.reglas.completadasDe
+import mx.itson.hogarea.dominio.reglas.etiquetaDia
+import mx.itson.hogarea.dominio.reglas.fechaDeHoy
+import mx.itson.hogarea.dominio.reglas.podioDelMes
+import mx.itson.hogarea.dominio.reglas.puedeCompletar
+import mx.itson.hogarea.dominio.reglas.puntosDe
+import mx.itson.hogarea.dominio.reglas.reconocimientosDelMes
+import mx.itson.hogarea.dominio.reglas.textoHora
+import mx.itson.hogarea.dominio.reglas.turnoDe
+import mx.itson.hogarea.dominio.reglas.turnosEn
+import mx.itson.hogarea.dominio.reglas.ventana
+import mx.itson.hogarea.dominio.repositorio.Resultado
+import mx.itson.hogarea.dominio.repositorio.mensaje
 import java.time.LocalDate
+import java.time.YearMonth
+
+data class Notificacion(val titulo: String, val detalle: String, val hora: String, val cuando: String)
 
 object Repositorio {
-    private var db: HogareaDatabase? = null
-
-    val base: HogareaDatabase get() = checkNotNull(db) { "Falta llamar a Repositorio.iniciar() en HogareaApp" }
+    internal lateinit var contenedor: Contenedor
+        private set
 
     private val alcance = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val pendientes = Channel<suspend HogareaDatabase.() -> Unit>(Channel.UNLIMITED)
-
-    private var filasUsuarios by mutableStateOf(DatosIniciales.usuarios)
-    private var filasHogares by mutableStateOf(DatosIniciales.hogares)
-    private var filasMiembros by mutableStateOf(DatosIniciales.miembros)
-    private var filasHabitaciones by mutableStateOf(DatosIniciales.habitaciones)
-    private var filasTareas by mutableStateOf(DatosIniciales.tareas)
-    private var filasAsignaciones by mutableStateOf(DatosIniciales.asignaciones)
-    private var filasPuntos by mutableStateOf(DatosIniciales.puntos)
-    private var filasRecompensas by mutableStateOf(DatosIniciales.recompensas)
-    private var filasCanjes by mutableStateOf(emptyList<CanjeEntidad>())
-    private var filasReconocimientos by mutableStateOf(DatosIniciales.reconocimientos)
-    private var filasHistorial by mutableStateOf(DatosIniciales.historial)
-    private var filasNotificaciones by mutableStateOf(DatosIniciales.notificaciones)
 
     var listo by mutableStateOf(false)
         private set
 
-    fun iniciar(context: Context) {
-        if (db != null) return
-        val base = HogareaDatabase.obtener(context)
-        db = base
+    var mensaje by mutableStateOf<String?>(null)
+
+    internal var sesionId by mutableStateOf<String?>(null)
+    internal var perfil by mutableStateOf<Persona?>(null)
+    internal var tema by mutableStateOf<Boolean?>(null)
+    internal var hogarActivoId by mutableStateOf<String?>(null)
+
+    var hogares by mutableStateOf<List<Hogar>>(emptyList())
+        private set
+    var tareas by mutableStateOf<List<Tarea>>(emptyList())
+        private set
+    var historial by mutableStateOf<List<Completada>>(emptyList())
+        private set
+
+    private var todasLasHabitaciones by mutableStateOf<List<Habitacion>>(emptyList())
+    private var todasLasRecompensas by mutableStateOf<List<Recompensa>>(emptyList())
+    private var todosLosCanjes by mutableStateOf<List<Canje>>(emptyList())
+    private var avisos by mutableStateOf<List<Aviso>>(emptyList())
+
+    internal var filtroHogarId by mutableStateOf("")
+        private set
+    internal var filtroTodoElHogar by mutableStateOf(false)
+        private set
+
+    fun iniciar(contenedor: Contenedor) {
+        if (::contenedor.isInitialized) return
+        this.contenedor = contenedor
         alcance.launch {
-            DatosIniciales.sembrar(base)
-            Sesion.cargar()
-            observar(base.usuarioDao().todos()) { filasUsuarios = it }
-            observar(base.hogarDao().hogares()) { filasHogares = it }
-            observar(base.hogarDao().miembros()) { filasMiembros = it }
-            observar(base.habitacionDao().todas()) { filasHabitaciones = it }
-            observar(base.tareaDao().todas()) { filasTareas = it }
-            observar(base.tareaDao().asignaciones()) { filasAsignaciones = it }
-            observar(base.puntosDao().puntos()) { filasPuntos = it }
-            observar(base.puntosDao().recompensas()) { filasRecompensas = it }
-            observar(base.puntosDao().canjes()) { filasCanjes = it }
-            observar(base.puntosDao().reconocimientos()) { filasReconocimientos = it }
-            observar(base.historialDao().historial()) { filasHistorial = it }
-            observar(base.historialDao().notificaciones()) { filasNotificaciones = it }
+            observar(contenedor.sesion.usuarioId) { sesionId = it }
+            observar(contenedor.perfil.perfil) { perfil = it }
+            observar(contenedor.perfil.temaOscuro) { tema = it }
+            observar(contenedor.perfil.hogarActivoId) { hogarActivoId = it }
+            observar(contenedor.hogares.hogares) { hogares = it }
+            observar(contenedor.hogares.habitaciones) { todasLasHabitaciones = it }
+            observar(contenedor.tareas.tareas) { tareas = it }
+            observar(contenedor.tareas.historial) { historial = it }
+            observar(contenedor.puntos.recompensas) { todasLasRecompensas = it }
+            observar(contenedor.puntos.canjes) { todosLosCanjes = it }
+            observar(contenedor.avisos.avisos) { avisos = it }
+            observar(contenedor.vistaTareas.hogarId) { filtroHogarId = it }
+            observar(contenedor.vistaTareas.todoElHogar) { filtroTodoElHogar = it }
             listo = true
-        }
-        alcance.launch {
-            for (escritura in pendientes) {
-                try {
-                    base.escritura()
-                } catch (e: Exception) {
-                    Log.e("Repositorio", "No se pudo guardar", e)
-                }
-            }
         }
     }
 
@@ -94,194 +109,138 @@ object Repositorio {
         primera.await()
     }
 
-    fun escribir(escritura: suspend HogareaDatabase.() -> Unit) {
-        if (db != null) pendientes.trySend(escritura)
+    internal fun lanzar(accion: suspend Contenedor.() -> Resultado<*>) {
+        alcance.launch { contenedor.accion().mensaje?.let { mensaje = it } }
+    }
+
+    internal suspend fun refrescar() {
+        hogares = contenedor.hogares.hogares.first()
+        perfil = contenedor.perfil.perfil.first() ?: perfil
     }
 
     suspend fun esperar(condicion: () -> Boolean) {
-        withTimeoutOrNull(2_000) { snapshotFlow { condicion() }.first { it } }
+        withTimeoutOrNull(5_000) { snapshotFlow { condicion() }.first { it } }
     }
 
-    val usuarios: List<Persona> by derivedStateOf { filasUsuarios.map { it.aPersona() } }
-
-    fun usuario(id: Int): Persona? = usuarios.firstOrNull { it.id == id }
-
-    internal fun cuenta(correo: String): UsuarioEntidad? = filasUsuarios.firstOrNull { it.correo == correo.trim().lowercase() }
-
-    private val todosLosHogares: List<Hogar> by derivedStateOf {
-        filasHogares.map { h -> h.aHogar(filasMiembros.filter { it.hogarId == h.id }) }
+    val usuarios: List<Persona> by derivedStateOf {
+        (listOfNotNull(perfil) + hogares.flatMap { it.personas }).distinctBy { it.id }
     }
 
-    val hogares: List<Hogar> by derivedStateOf {
-        todosLosHogares.filter { h -> h.miembros.any { it.id == Sesion.usuarioId } }
+    fun usuario(id: String): Persona? = usuarios.firstOrNull { it.id == id }
+
+    fun guardarPreferencias(recordatorios: Boolean) = contenedor.perfil.guardarRecordatorios(recordatorios)
+
+    fun hogar(id: String): Hogar = hogares.firstOrNull { it.id == id } ?: Hogar.VACIO
+
+    fun rolDe(hogar: Hogar, persona: Persona): String =
+        hogar.miembro(persona.id)?.parentesco?.ifBlank { null } ?: "Sin parentesco"
+
+    fun guardarHogar(hogar: Hogar) = lanzar {
+        hogares.actualizar(hogar.id, hogar.nombre, hogar.icono, hogar.color, hogar.miembrosPuedenEditar, hogar.recordatorios)
     }
 
-    fun hogar(id: Int): Hogar = hogares.firstOrNull { it.id == id } ?: Hogar.VACIO
-
-    fun rolDe(hogar: Hogar, persona: Persona): String = hogar.roles[persona.id] ?: "Roomie"
-
-    fun guardarHogar(hogar: Hogar) = escribir {
-        hogarDao().actualizar(hogar.id, hogar.nombre, hogar.miembrosPuedenEditar, hogar.icono, hogar.color)
-    }
-
-    suspend fun crearHogar(nombre: String, puedenEditar: Boolean, icono: Int, color: Int, habitaciones: List<String>): Int {
-        val db = base
-        val yo = Sesion.usuarioId
-        val id = db.hogarDao().insertar(
-            HogarEntidad(
-                nombre = nombre,
-                creadorId = yo,
-                codigo = codigoUnico(nombre),
-                codigoVence = LocalDate.now().plusDays(7),
-                miembrosPuedenEditar = puedenEditar,
-                icono = icono,
-                color = color,
-            ),
-        ).toInt()
-        db.hogarDao().agregarMiembro(MiembroEntidad(hogarId = id, usuarioId = yo))
-        db.habitacionDao().insertar(
-            habitaciones.map { HabitacionEntidad(hogarId = id, nombre = it, icono = iconoSugerido(it), color = 0, predeterminadas = emptyList()) },
-        )
-        esperar { hogares.any { it.id == id } }
-        Sesion.elegirHogar(id)
-        return id
-    }
-
-    suspend fun codigoUnico(nombre: String): String {
-        val letras = nombre.filter { it.isLetter() }.uppercase().take(4).padEnd(4, 'X')
-        val simbolos = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-        while (true) {
-            val codigo = letras + "-" + (1..4).map { simbolos.random() }.joinToString("")
-            if (!base.hogarDao().existeCodigo(codigo)) return codigo
+    suspend fun crearHogar(nombre: String, puedenEditar: Boolean, icono: Int, color: Int, habitaciones: List<String>): Boolean {
+        val resultado = contenedor.hogares.crear(nombre, puedenEditar, icono, color, habitaciones)
+        if (resultado !is Resultado.Exito) {
+            mensaje = resultado.mensaje
+            return false
         }
-    }
-
-    fun quitarDelHogar(hogar: Hogar, persona: Persona) {
-        escribir { hogarDao().quitarMiembro(hogar.id, persona.id) }
-        if (persona.id == Sesion.usuarioId && Sesion.hogarActivo.id == hogar.id) {
-            Sesion.elegirHogar(hogares.firstOrNull { it.id != hogar.id }?.id ?: 0)
-        }
-    }
-
-    fun cambiarRol(hogar: Hogar, persona: Persona, rol: String) = escribir {
-        hogarDao().cambiarRol(hogar.id, persona.id, rol)
-    }
-
-    private val todasLasHabitaciones: List<Habitacion> by derivedStateOf { filasHabitaciones.map { it.aHabitacion() } }
-
-    fun habitacionesDe(hogarId: Int): List<Habitacion> = todasLasHabitaciones.filter { it.hogarId == hogarId }
-
-    val habitaciones: List<Habitacion> get() = habitacionesDe(Sesion.hogarActivo.id)
-
-    fun habitacion(id: Int): Habitacion? = todasLasHabitaciones.firstOrNull { it.id == id }
-
-    fun guardarHabitacion(habitacion: Habitacion) {
-        val hogarId = if (habitacion.hogarId != 0) habitacion.hogarId else Sesion.hogarActivo.id
-        escribir { habitacionDao().guardar(habitacion.aEntidad(hogarId)) }
-    }
-
-    fun eliminarHabitacion(id: Int) = escribir { habitacionDao().eliminar(id) }
-
-
-    val tareas: List<Tarea> by derivedStateOf {
-        val mios = hogares.associateBy { it.id }
-        filasTareas.filter { it.hogarId in mios }.map { t ->
-            val asignados = filasAsignaciones.filter { it.tareaId == t.id }.sortedBy { it.orden }.mapNotNull { usuario(it.usuarioId) }
-            t.aTarea(mios.getValue(t.hogarId).nombre, asignados)
-        }
-    }
-
-    fun tarea(id: Int): Tarea? = tareas.firstOrNull { it.id == id }
-
-    fun guardarTarea(tarea: Tarea) = escribir {
-        tareaDao().guardarConAsignados(tarea.aEntidad(), tarea.asignados.map { it.id })
-    }
-
-    fun cambiarEstado(id: Int, estado: Estado) {
-        val antes = tarea(id) ?: return
-        escribir {
-            tareaDao().cambiarEstado(id, estado)
-            if (estado == Estado.COMPLETADA && antes.estado != Estado.COMPLETADA) {
-                antes.asignados.forEach { puntosDao().sumar(it.id, 10) }
-            }
-        }
-    }
-
-    fun eliminarTarea(id: Int) = escribir { tareaDao().eliminar(id) }
-
-
-    fun ganados(persona: Persona): Int = filasPuntos.firstOrNull { it.usuarioId == persona.id }?.ganados ?: 0
-
-    fun disponibles(persona: Persona): Int = filasPuntos.firstOrNull { it.usuarioId == persona.id }?.disponibles ?: 0
-
-    fun completadasDelMes(persona: Persona): Int = filasPuntos.firstOrNull { it.usuarioId == persona.id }?.completadas ?: 0
-
-    fun podio(hogar: Hogar): List<Pair<Persona, Int>> = hogar.miembros.map { it to ganados(it) }.sortedByDescending { it.second }
-
-    fun recompensas(hogar: Hogar): List<Recompensa> =
-        filasRecompensas.filter { it.hogarId == hogar.id }.map { Recompensa(it.nombre, it.costo, it.id) }
-
-    fun canjesDe(persona: Persona): List<Canje> =
-        filasCanjes.filter { it.usuarioId == persona.id }.map { Canje(persona, it.recompensa, it.costo) }
-
-    fun reconocimientos(hogar: Hogar): List<Reconocimiento> = filasReconocimientos.mapNotNull { r ->
-        hogar.miembros.firstOrNull { it.id == r.usuarioId }?.let { Reconocimiento(r.titulo, it, r.motivo) }
-    }
-
-    fun canjear(persona: Persona, recompensa: Recompensa): Boolean {
-        if (disponibles(persona) < recompensa.costo) return false
-        escribir { puntosDao().canjear(persona.id, recompensa.nombre, recompensa.costo) }
+        esperar { hogares.any { it.id == resultado.valor } }
+        Sesion.elegirHogar(resultado.valor)
         return true
     }
 
-    fun agregarRecompensa(hogar: Hogar, nombre: String, costo: Int) = escribir {
-        puntosDao().agregarRecompensa(RecompensaEntidad(hogarId = hogar.id, nombre = nombre, costo = costo))
-    }
-
-
-    val historial: List<Completada> by derivedStateOf {
-        val mios = hogares.map { it.id }.toSet()
-        filasHistorial.filter { it.hogarId in mios }.map { c ->
-            Completada(c.tarea, c.detalle, c.quienes.mapNotNull { usuario(it) }, c.puntos, etiquetaDia(c.fecha))
+    fun quitarDelHogar(hogar: Hogar, persona: Persona) {
+        val seSale = persona.id == Sesion.usuarioId
+        lanzar {
+            val resultado = hogares.sacar(hogar.id, persona.id)
+            if (resultado is Resultado.Exito && seSale && Sesion.hogarActivo.id == hogar.id) {
+                Sesion.elegirHogar(Repositorio.hogares.firstOrNull { it.id != hogar.id }?.id.orEmpty())
+            }
+            resultado
         }
     }
+
+    fun cambiarRol(hogar: Hogar, persona: Persona, rol: String) = lanzar { hogares.cambiarParentesco(hogar.id, persona.id, rol) }
+
+    fun habitacionesDe(hogarId: String): List<Habitacion> = todasLasHabitaciones.filter { it.hogarId == hogarId }
+
+    val habitaciones: List<Habitacion> get() = habitacionesDe(Sesion.hogarActivo.id)
+
+    fun habitacion(id: String): Habitacion? = todasLasHabitaciones.firstOrNull { it.id == id }
+
+    fun guardarHabitacion(habitacion: Habitacion) {
+        val completa = if (habitacion.hogarId.isNotEmpty()) habitacion else habitacion.copy(hogarId = Sesion.hogarActivo.id)
+        lanzar { hogares.guardarHabitacion(completa) }
+    }
+
+    fun eliminarHabitacion(id: String) {
+        val hogarId = habitacion(id)?.hogarId ?: return
+        lanzar { hogares.eliminarHabitacion(hogarId, id) }
+    }
+
+    fun tarea(id: String): Tarea? = tareas.firstOrNull { it.id == id }
+
+    fun guardarTarea(tarea: Tarea) = lanzar { tareas.guardar(tarea) }
+
+    fun eliminarTarea(id: String) {
+        val hogarId = tarea(id)?.hogarId ?: return
+        lanzar { tareas.eliminar(hogarId, id) }
+    }
+
+    fun pausar(tarea: Tarea, desde: LocalDate, hasta: LocalDate) = lanzar { tareas.pausar(tarea.hogarId, tarea.id, desde, hasta) }
+
+    fun reanudar(tarea: Tarea) = lanzar { tareas.reanudar(tarea.hogarId, tarea.id) }
+
+    private val hechas: Map<Pair<String, LocalDate>, Completada> by derivedStateOf {
+        historial.mapNotNull { c ->
+            val tareaId = c.tareaId
+            val ocurrencia = c.ocurrencia
+            if (tareaId == null || ocurrencia == null) null else (tareaId to ocurrencia) to c
+        }.toMap()
+    }
+
+    fun completada(tareaId: String, fecha: LocalDate): Completada? = hechas[tareaId to fecha]
+
+    fun turno(tarea: Tarea, fecha: LocalDate): Turno = turnoDe(tarea, fecha, completada(tarea.id, fecha))
+
+    fun turnosDel(dia: LocalDate): List<Turno> = turnosEn(dia, tareas, hechas)
+
+    fun puedeCompletar(turno: Turno, hoy: LocalDate = fechaDeHoy()): Boolean =
+        turno.estado == Estado.PENDIENTE && ventana(turno.tarea, turno.fecha, hoy) == Ventana.Abierta &&
+            puedeCompletar(hogar(turno.tarea.hogarId), Sesion.usuarioId, turno.quienes.map { it.id })
+
+    fun completar(tarea: Tarea, fecha: LocalDate) {
+        if (completada(tarea.id, fecha) != null) return
+        lanzar { tareas.completar(tarea.hogarId, tarea.id, fecha) }
+    }
+
+    fun disponibles(persona: Persona, hogar: Hogar? = null): Int =
+        (if (hogar != null) listOf(hogar) else hogares).sumOf { it.miembro(persona.id)?.puntos ?: 0 }
+
+    fun completadasDelMes(persona: Persona, hogar: Hogar? = null): Int =
+        completadasDe(historial, persona, YearMonth.from(fechaDeHoy()), hogar?.id)
+
+    fun puntosDelMes(persona: Persona, hogar: Hogar): Int = puntosDe(historial, persona, YearMonth.from(fechaDeHoy()), hogar.id)
+
+    fun podio(hogar: Hogar): List<Pair<Persona, Int>> = podioDelMes(historial, hogar, YearMonth.from(fechaDeHoy()))
+
+    fun reconocimientos(hogar: Hogar): List<Reconocimiento> = reconocimientosDelMes(historial, hogar, YearMonth.from(fechaDeHoy()))
+
+    fun recompensas(hogar: Hogar): List<Recompensa> = todasLasRecompensas.filter { it.hogarId == hogar.id }
+
+    fun canjesDe(persona: Persona, hogar: Hogar? = null): List<Canje> =
+        todosLosCanjes.filter { it.persona.id == persona.id && (hogar == null || it.hogarId == hogar.id) }
+
+    fun canjear(persona: Persona, recompensa: Recompensa): Boolean {
+        if (disponibles(persona, hogar(recompensa.hogarId)) < recompensa.costo) return false
+        lanzar { puntos.canjear(recompensa.hogarId, recompensa.id) }
+        return true
+    }
+
+    fun agregarRecompensa(hogar: Hogar, nombre: String, costo: Int) = lanzar { puntos.agregarRecompensa(hogar.id, nombre, costo) }
 
     val notificaciones: List<Notificacion> by derivedStateOf {
-        filasNotificaciones.filter { it.usuarioId == Sesion.usuarioId }.map { n ->
-            Notificacion(n.titulo, n.detalle, n.hora, etiquetaDia(n.fecha, corta = true))
-        }
+        avisos.map { Notificacion(it.titulo, it.detalle, textoHora(it.creadoEn), etiquetaDia(it.creadoEn.toLocalDate(), corta = true)) }
     }
-
-
-    private fun UsuarioEntidad.aPersona() = Persona(id, nombre, correo, genero, nacimiento)
-
-    private fun HogarEntidad.aHogar(suyos: List<MiembroEntidad>) = Hogar(
-        id = id,
-        nombre = nombre,
-        creador = usuario(creadorId) ?: Persona.NADIE,
-        miembros = suyos.mapNotNull { usuario(it.usuarioId) },
-        codigo = codigo,
-        miembrosPuedenEditar = miembrosPuedenEditar,
-        icono = icono,
-        color = color,
-        roles = suyos.associate { it.usuarioId to it.rol },
-        unidos = suyos.associate { it.usuarioId to it.unidoEl },
-        codigoVence = codigoVence,
-    )
-
-    private fun HabitacionEntidad.aHabitacion() = Habitacion(nombre, predeterminadas, icono, color, id, hogarId)
-
-    private fun Habitacion.aEntidad(hogarId: Int) = HabitacionEntidad(id, hogarId, nombre, icono, color, predeterminadas)
-
-    private fun TareaEntidad.aTarea(nombreHogar: String, asignados: List<Persona>) = Tarea(
-        id = id, nombre = nombre, subtitulo = subtitulo, dia = dia, hogar = nombreHogar, habitacion = habitacion,
-        asignados = asignados, estado = estado, descripcion = descripcion, recurrencia = recurrencia,
-        reparto = reparto, tipo = tipo, dias = dias, fecha = fecha, pausadaHasta = pausadaHasta, hogarId = hogarId,
-    )
-
-    private fun Tarea.aEntidad() = TareaEntidad(
-        id = id, hogarId = hogarId, nombre = nombre, subtitulo = subtitulo, dia = dia, habitacion = habitacion,
-        estado = estado, descripcion = descripcion, recurrencia = recurrencia, reparto = reparto, tipo = tipo,
-        dias = dias, fecha = fecha, pausadaHasta = pausadaHasta,
-    )
 }

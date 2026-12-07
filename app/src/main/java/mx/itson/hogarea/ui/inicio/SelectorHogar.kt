@@ -26,9 +26,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import mx.itson.hogarea.ui.theme.HogareaTheme
 
-
 @Composable
-fun SelectorHogar(valor: String, opciones: List<String>, onElegir: (String) -> Unit, modifier: Modifier = Modifier) {
+fun SelectorHogar(valor: String, opciones: List<String>, onElegir: (Int) -> Unit, modifier: Modifier = Modifier) {
     val cs = MaterialTheme.colorScheme
     var abierto by remember { mutableStateOf(false) }
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -45,11 +44,11 @@ fun SelectorHogar(valor: String, opciones: List<String>, onElegir: (String) -> U
                 border = null,
             )
             DropdownMenu(expanded = abierto, onDismissRequest = { abierto = false }) {
-                opciones.forEach { opcion ->
+                opciones.forEachIndexed { i, opcion ->
                     DropdownMenuItem(
                         text = { Text(opcion) },
                         onClick = {
-                            onElegir(opcion)
+                            onElegir(i)
                             abierto = false
                         },
                     )

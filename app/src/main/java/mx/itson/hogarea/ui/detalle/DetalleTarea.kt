@@ -1,67 +1,57 @@
 package mx.itson.hogarea.ui.detalle
 
+import mx.itson.hogarea.dominio.reglas.fechaDeHoy
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import mx.itson.hogarea.datos.Estado
 import mx.itson.hogarea.datos.Repositorio
-import mx.itson.hogarea.datos.Sesion
-import mx.itson.hogarea.datos.completarTarea
-import mx.itson.hogarea.datos.esAdmin
+import mx.itson.hogarea.dominio.reglas.fechaParaAbrir
 import mx.itson.hogarea.datos.puedeEditarTareas
-import mx.itson.hogarea.ui.componentes.HojaHuella
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import mx.itson.hogarea.dominio.reglas.tocaEn
+import mx.itson.hogarea.ui.componentes.ConfirmacionConHuella
+import java.time.LocalDate
 
-private val formatoPausa = DateTimeFormatter.ofPattern("EEE d MMM", Locale("es", "MX"))
-
-// 07c · Junta el detalle con sus dos hojas (pausar y eliminar con huella)
-// y guarda el cambio en Room. La lista de 05 se actualiza sola.
 @Composable
-fun DetalleTarea(id: Int, puedeEditar: Boolean, onAtras: () -> Unit, onEditar: () -> Unit) {
-    var hoja by remember { mutableStateOf<String?>(null) } // "pausar", "eliminar" o null
+fun DetalleTarea(id: String, fecha: LocalDate?, onAtras: () -> Unit, onEditar: () -> Unit) {
+    var hoja by remember { mutableStateOf<String?>(null) }
     val tarea = Repositorio.tarea(id) ?: return
     val hogar = Repositorio.hogar(tarea.hogarId)
-    val editable = puedeEditar && puedeEditarTareas(hogar)
-    val puedeCompletar = esAdmin(hogar) || Sesion.usuario in tarea.asignados
+    val hoy = fechaDeHoy()
+    val dia = fecha?.takeIf { tocaEn(tarea, it) || Repositorio.completada(id, it) != null } ?: fechaParaAbrir(tarea, hoy)
+    val turno = Repositorio.turno(tarea, dia)
 
     DetalleTareaScreen(
-        id = id,
-        puedeEditar = editable,
-        puedeCompletar = puedeCompletar,
+        turno = turno,
+        puedeEditar = puedeEditarTareas(hogar),
+        puedeCompletar = Repositorio.puedeCompletar(turno, hoy),
         onAtras = onAtras,
         onEditar = onEditar,
         onPausar = { hoja = "pausar" },
+        onReanudar = { Repositorio.reanudar(tarea) },
         onEliminar = { hoja = "eliminar" },
         onCompletar = {
-            completarTarea(tarea) // estado, puntos e historial en una sola transacción
+            Repositorio.completar(tarea, dia)
             onAtras()
         },
+        hoy = hoy,
     )
 
     when (hoja) {
         "pausar" -> HojaPausar(
             tarea = tarea,
             onCancelar = { hoja = null },
-            onPausar = { hasta ->
-                Repositorio.guardarTarea(
-                    tarea.copy(
-                        estado = Estado.PAUSADA,
-                        pausadaHasta = hasta,
-                        subtitulo = "Pausada hasta el ${hasta.format(formatoPausa)}",
-                    ),
-                )
+            onPausar = { desde, hasta ->
+                Repositorio.pausar(tarea, desde, hasta)
                 hoja = null
-                onAtras()
             },
         )
-        "eliminar" -> HojaHuella(
-            titulo = "Confirma para eliminar",
-            texto = "“${tarea.nombre}” se eliminará para todos los miembros del hogar. Usa tu huella para confirmar.",
+        "eliminar" -> ConfirmacionConHuella(
+            titulo = "Eliminar “${tarea.nombre}”",
+            texto = "Se eliminará para todos los miembros del hogar.",
             onCancelar = { hoja = null },
-            onSensor = {
+            onConfirmar = {
                 hoja = null
                 onAtras()
                 Repositorio.eliminarTarea(id)

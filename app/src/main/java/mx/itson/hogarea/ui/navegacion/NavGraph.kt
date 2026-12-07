@@ -12,6 +12,8 @@ import mx.itson.hogarea.ui.configuracion.configuracion
 import mx.itson.hogarea.ui.detalle.detalle
 import mx.itson.hogarea.ui.estadisticas.estadisticas
 import mx.itson.hogarea.ui.extras.extras
+import mx.itson.hogarea.ui.extras.notificaciones
+import mx.itson.hogarea.ui.hogar.crearHogar
 import mx.itson.hogarea.ui.hogar.hogar
 import mx.itson.hogarea.ui.inicio.inicio
 import mx.itson.hogarea.ui.perfil.perfil
@@ -20,7 +22,6 @@ import mx.itson.hogarea.ui.tareas.tareas
 @Composable
 fun NavGraph() {
     val nav = rememberNavController()
-    // Con la sesión guardada en Room la app abre adentro; si todavía no tienes hogar, en la bienvenida
     val inicio = remember {
         when {
             !Sesion.conectado -> Rutas.LOGIN
@@ -31,6 +32,7 @@ fun NavGraph() {
     NavHost(navController = nav, startDestination = inicio) {
         acceso(nav)
         hogar(nav)
+        crearHogar(nav)
         inicio(nav)
         tareas(nav)
         detalle(nav)
@@ -38,6 +40,7 @@ fun NavGraph() {
         estadisticas(nav)
         perfil(nav)
         extras(nav)
+        notificaciones(nav)
     }
 }
 

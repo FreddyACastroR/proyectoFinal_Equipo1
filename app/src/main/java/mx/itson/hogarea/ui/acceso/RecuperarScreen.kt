@@ -1,5 +1,6 @@
 package mx.itson.hogarea.ui.acceso
 
+import mx.itson.hogarea.datos.Sesion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,7 +19,7 @@ import androidx.compose.material.icons.filled.Email
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.text.input.KeyboardType
 import kotlinx.coroutines.launch
-import mx.itson.hogarea.datos.correoValido
+import mx.itson.hogarea.dominio.reglas.correoValido
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material3.Button
@@ -40,16 +41,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import mx.itson.hogarea.datos.existeCuenta
 import mx.itson.hogarea.ui.componentes.BarraSuperior
 import mx.itson.hogarea.ui.theme.FondoHogarea
 import mx.itson.hogarea.ui.theme.HogareaTheme
 
 @Composable
 fun RecuperarScreen(onAtras: () -> Unit) {
-    var correo by rememberSaveable { mutableStateOf("angel@correo.com") }
+    var correo by rememberSaveable { mutableStateOf("") }
     var errorCorreo by rememberSaveable { mutableStateOf(false) }
-    var sinCuenta by rememberSaveable { mutableStateOf(false) } // el correo no está en la tabla usuarios
+    var sinCuenta by rememberSaveable { mutableStateOf(false) }
+    var problema by rememberSaveable { mutableStateOf<String?>(null) }
     var enviado by rememberSaveable { mutableStateOf(false) }
     val alcance = rememberCoroutineScope()
     val cs = MaterialTheme.colorScheme
@@ -108,7 +109,7 @@ fun RecuperarScreen(onAtras: () -> Unit) {
                             { Text("Escribe un correo válido, como nombre@correo.com") }
                         }
                         sinCuenta -> {
-                            { Text("No hay una cuenta con ese correo. Revisa que esté bien escrito o crea una.") }
+                            { Text(problema.orEmpty()) }
                         }
                         else -> null
                     },
@@ -123,8 +124,10 @@ fun RecuperarScreen(onAtras: () -> Unit) {
                         if (!correoValido(correo)) {
                             errorCorreo = true
                         } else {
-                            // Solo se "envía" si la cuenta existe en Room
-                            alcance.launch { if (existeCuenta(correo)) enviado = true else sinCuenta = true }
+                            alcance.launch {
+                                problema = Sesion.recuperar(correo)
+                                if (problema == null) enviado = true else sinCuenta = true
+                            }
                         }
                     },
                     modifier = Modifier.fillMaxWidth().height(48.dp),

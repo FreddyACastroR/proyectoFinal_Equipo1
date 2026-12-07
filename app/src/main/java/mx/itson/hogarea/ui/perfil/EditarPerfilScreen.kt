@@ -45,7 +45,7 @@ import androidx.compose.material.icons.filled.Lock
 import mx.itson.hogarea.datos.Repositorio
 import mx.itson.hogarea.datos.Sesion
 import mx.itson.hogarea.datos.guardarPerfil
-import mx.itson.hogarea.datos.iconosHogar
+import mx.itson.hogarea.ui.componentes.iconosHogar
 import mx.itson.hogarea.ui.componentes.Avatar
 import mx.itson.hogarea.ui.componentes.BarraSuperior
 import mx.itson.hogarea.ui.componentes.CampoFecha

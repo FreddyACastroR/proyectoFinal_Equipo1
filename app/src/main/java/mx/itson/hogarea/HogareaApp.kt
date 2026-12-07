@@ -4,8 +4,12 @@ import android.app.Application
 import mx.itson.hogarea.datos.Repositorio
 
 class HogareaApp : Application() {
+    lateinit var contenedor: Contenedor
+        private set
+
     override fun onCreate() {
         super.onCreate()
-        Repositorio.iniciar(this)
+        contenedor = Contenedor(this)
+        Repositorio.iniciar(contenedor)
     }
 }

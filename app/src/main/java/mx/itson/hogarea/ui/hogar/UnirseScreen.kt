@@ -59,7 +59,6 @@ fun UnirseScreen(onAtras: () -> Unit, onUnirme: (puedeEditar: Boolean) -> Unit) 
     var resultado by remember { mutableStateOf<ResultadoCodigo?>(null) }
     var uniendo by remember { mutableStateOf(false) }
     val alcance = rememberCoroutineScope()
-    // Con el código completo (CASA-7Q29 son 9 caracteres) se busca en Room
     LaunchedEffect(codigo) {
         resultado = if (codigo.length == 9) buscarHogar(codigo) else null
     }
@@ -75,8 +74,7 @@ fun UnirseScreen(onAtras: () -> Unit, onUnirme: (puedeEditar: Boolean) -> Unit) 
                     val elegido = hogar ?: return@Button
                     uniendo = true
                     alcance.launch {
-                        unirseAlHogar(elegido.id)
-                        onUnirme(elegido.puedenEditar)
+                        if (unirseAlHogar(elegido)) onUnirme(elegido.puedenEditar) else uniendo = false
                     }
                 },
                 enabled = hogar != null && !uniendo,

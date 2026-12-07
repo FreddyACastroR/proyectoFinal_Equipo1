@@ -11,19 +11,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -34,17 +34,13 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import mx.itson.hogarea.datos.Persona
+import mx.itson.hogarea.dominio.modelo.Persona
 import mx.itson.hogarea.datos.Repositorio
 import mx.itson.hogarea.datos.esAdmin
 import mx.itson.hogarea.ui.componentes.Avatar
@@ -54,7 +50,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.ui.draw.clip
 import mx.itson.hogarea.datos.Sesion
-import mx.itson.hogarea.datos.iconosHogar
+import mx.itson.hogarea.ui.componentes.iconosHogar
 import mx.itson.hogarea.ui.componentes.BarraInferior
 import mx.itson.hogarea.ui.componentes.BarraSuperior
 import mx.itson.hogarea.ui.navegacion.Rutas
@@ -69,14 +65,14 @@ fun PerfilScreen(
     onEditar: () -> Unit,
     onSalir: () -> Unit,
     onPuntos: () -> Unit,
+    onCrearHogar: () -> Unit,
+    onUnirse: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
     val yo = Sesion.usuario
     val oscuro = LocalTema.current.oscuro
-    val puntos = Repositorio.ganados(yo)
+    val puntos = Repositorio.disponibles(yo)
     val completadas = Repositorio.completadasDelMes(yo)
-    var recordatorios by rememberSaveable { mutableStateOf(true) }
-    var huella by rememberSaveable { mutableStateOf(true) }
     val tema = LocalTema.current
 
     Scaffold(
@@ -98,22 +94,14 @@ fun PerfilScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box {
-                Avatar(yo, tamano = 96.dp)
-                FilledIconButton(
-                    onClick = onEditar,
-                    modifier = Modifier.size(32.dp).align(Alignment.BottomEnd),
-                ) {
-                    Icon(Icons.Filled.PhotoCamera, contentDescription = "Cambiar foto", modifier = Modifier.size(16.dp))
-                }
-            }
+            Avatar(yo, tamano = 96.dp)
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(yo.nombre, style = MaterialTheme.typography.headlineSmall)
                 Text(yo.correo, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
             }
             AssistChip(
                 onClick = onPuntos,
-                label = { Text("$puntos puntos · $completadas tareas este mes") },
+                label = { Text("$puntos puntos · ${if (completadas == 1) "1 tarea" else "$completadas tareas"} este mes") },
                 leadingIcon = { Icon(Icons.Filled.Star, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize)) },
                 colors = AssistChipDefaults.assistChipColors(
                     containerColor = cs.tertiaryContainer,
@@ -152,18 +140,18 @@ fun PerfilScreen(
                         },
                     )
                 }
+                FilaAccion(Icons.Filled.Add, "Crear otro hogar", "Lo administras tú", onCrearHogar)
+                FilaAccion(Icons.Filled.Key, "Unirme con un código", "A un hogar que ya existe", onUnirse)
             }
 
             Titulo("Preferencias")
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerLow)) {
 
                 FilaInterruptor(Icons.Filled.DarkMode, "Tema oscuro", "Colores oscuros en toda la app", tema.oscuro, tema.cambiar)
-                FilaInterruptor(Icons.Filled.Notifications, "Recordatorios", "Avisarme cuando me toque una tarea", recordatorios) {
-                    recordatorios = it
+                FilaInterruptor(Icons.Filled.Notifications, "Recordatorios", "Recibir los avisos de mis hogares", yo.recordatorios) {
+                    Repositorio.guardarPreferencias(it)
                 }
-                FilaInterruptor(Icons.Filled.Fingerprint, "Entrar con huella", "Sin escribir la contraseña", huella) {
-                    huella = it
-                }
+                FilaInterruptor(Icons.Filled.Fingerprint, "Entrar con huella", "Sin escribir la contraseña", false) {}
             }
         }
     }
@@ -176,6 +164,20 @@ private fun Titulo(texto: String) {
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+    )
+}
+
+@Composable
+private fun FilaAccion(icono: ImageVector, titulo: String, detalle: String, onClick: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(titulo) },
+        supportingContent = { Text(detalle) },
+        leadingContent = {
+            Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { Icon(icono, contentDescription = null) }
+        },
+        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier.clickable(onClick = onClick),
     )
 }
 
@@ -210,6 +212,8 @@ private fun FilaInterruptor(
 @Composable
 private fun PerfilPreview() {
     HogareaTheme(oscuro = false, onCambiarTema = {}) {
-        FondoHogarea { PerfilScreen(onIrPestana = {}, onEditar = {}, onSalir = {}, onPuntos = {}) }
+        FondoHogarea {
+            PerfilScreen(onIrPestana = {}, onEditar = {}, onSalir = {}, onPuntos = {}, onCrearHogar = {}, onUnirse = {})
+        }
     }
 }

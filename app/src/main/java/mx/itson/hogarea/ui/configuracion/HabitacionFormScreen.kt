@@ -43,16 +43,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import mx.itson.hogarea.datos.Habitacion
+import mx.itson.hogarea.dominio.modelo.Habitacion
 import mx.itson.hogarea.datos.Repositorio
-import mx.itson.hogarea.datos.iconosHabitacion
+import mx.itson.hogarea.ui.componentes.iconosHabitacion
 import mx.itson.hogarea.ui.componentes.BarraSuperior
 import mx.itson.hogarea.ui.componentes.SelectorIconoColor
 import mx.itson.hogarea.ui.theme.FondoHogarea
 import mx.itson.hogarea.ui.theme.HogareaTheme
 
 @Composable
-fun HabitacionFormScreen(id: Int?, agregarTarea: Boolean, onAtras: () -> Unit) {
+fun HabitacionFormScreen(id: String?, agregarTarea: Boolean, onAtras: () -> Unit) {
     val original = remember(id) { id?.let { Repositorio.habitacion(it) } }
     val editar = original != null
     val cs = MaterialTheme.colorScheme
@@ -60,7 +60,7 @@ fun HabitacionFormScreen(id: Int?, agregarTarea: Boolean, onAtras: () -> Unit) {
     var icono by rememberSaveable { mutableIntStateOf(original?.icono ?: 14) }
     var color by rememberSaveable { mutableIntStateOf(original?.color ?: 0) }
     val tareas = remember { mutableStateListOf<String>().apply { addAll(original?.predeterminadas.orEmpty()) } }
-    var nuevaTarea by remember { mutableStateOf(if (agregarTarea) "" else null) } // null = diálogo cerrado
+    var nuevaTarea by remember { mutableStateOf(if (agregarTarea) "" else null) }
 
     Scaffold(
         containerColor = Color.Transparent,
@@ -74,7 +74,7 @@ fun HabitacionFormScreen(id: Int?, agregarTarea: Boolean, onAtras: () -> Unit) {
                 Button(
                     onClick = {
                         Repositorio.guardarHabitacion(
-                            Habitacion(nombre.trim(), tareas.toList(), icono, color, id = original?.id ?: 0, hogarId = original?.hogarId ?: 0),
+                            Habitacion(nombre.trim(), tareas.toList(), icono, color, id = original?.id.orEmpty(), hogarId = original?.hogarId.orEmpty()),
                         )
                         onAtras()
                     },
@@ -173,7 +173,7 @@ fun HabitacionFormScreen(id: Int?, agregarTarea: Boolean, onAtras: () -> Unit) {
 @Composable
 private fun HabitacionFormPreview() {
     HogareaTheme(oscuro = false, onCambiarTema = {}) {
-        FondoHogarea { HabitacionFormScreen(id = 1, agregarTarea = false, onAtras = {}) }
+        FondoHogarea { HabitacionFormScreen(id = null, agregarTarea = false, onAtras = {}) }
     }
 }
 

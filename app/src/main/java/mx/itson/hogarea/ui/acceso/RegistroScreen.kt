@@ -44,8 +44,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import mx.itson.hogarea.datos.contrasenaValida
-import mx.itson.hogarea.datos.correoValido
+import mx.itson.hogarea.dominio.reglas.contrasenaValida
+import mx.itson.hogarea.dominio.reglas.correoValido
 import mx.itson.hogarea.datos.crearCuenta
 import mx.itson.hogarea.ui.componentes.BarraSuperior
 import mx.itson.hogarea.ui.componentes.CampoFecha
@@ -67,6 +67,7 @@ fun RegistroScreen(onAtras: () -> Unit, onCrearCuenta: () -> Unit) {
     var terminos by rememberSaveable { mutableStateOf(false) }
     var correoUsado by rememberSaveable { mutableStateOf(false) }
     var guardando by remember { mutableStateOf(false) }
+    var problema by remember { mutableStateOf<String?>(null) }
     val alcance = rememberCoroutineScope()
     val coinciden = contrasena == confirmar
     val correoBien = correoValido(correo)
@@ -115,7 +116,7 @@ fun RegistroScreen(onAtras: () -> Unit, onCrearCuenta: () -> Unit) {
                 isError = (correo.isNotEmpty() && !correoBien) || correoUsado,
                 supportingText = when {
                     correoUsado -> {
-                        { Text("Ya hay una cuenta con ese correo. Inicia sesión o usa otro.") }
+                        { Text(problema ?: "Ya hay una cuenta con ese correo. Inicia sesión o usa otro.") }
                     }
                     correo.isNotEmpty() && !correoBien -> {
                         { Text("Escribe un correo válido, como nombre@correo.com") }
@@ -167,9 +168,9 @@ fun RegistroScreen(onAtras: () -> Unit, onCrearCuenta: () -> Unit) {
                 onClick = {
                     guardando = true
                     alcance.launch {
-                        val creada = crearCuenta(nombre, genero, nacimiento, correo, contrasena)
+                        problema = crearCuenta(nombre, genero, nacimiento, correo, contrasena)
                         guardando = false
-                        if (creada) onCrearCuenta() else correoUsado = true
+                        if (problema == null) onCrearCuenta() else correoUsado = true
                     }
                 },
                 enabled = !guardando && terminos && coinciden && nombre.isNotBlank() && correoBien && contrasenaBien &&

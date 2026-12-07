@@ -14,3 +14,10 @@
 .cxx
 local.properties
 .idea/
+*llave*.json
+*serviceAccount*.json
+*-firebase-adminsdk-*.json
+/api/build
+/api/compartido/build
+/api/.gradle
+.kotlin
