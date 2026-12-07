@@ -24,3 +24,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "Hogarea"
 include(":app")
+include(":compartido")
+project(":compartido").projectDir = file("api/compartido")

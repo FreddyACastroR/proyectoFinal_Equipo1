@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "448051109147",
+    "project_id": "hogarea-d2418",
+    "storage_bucket": "hogarea-d2418.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:448051109147:android:9821c1d700a1ec219cc7be",
+        "android_client_info": {
+          "package_name": "mx.itson.hogarea"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAvdajUX_Bc_IP75u8ahuB2V33U3dqyg1w"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
