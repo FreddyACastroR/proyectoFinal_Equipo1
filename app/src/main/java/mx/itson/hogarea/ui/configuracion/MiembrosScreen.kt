@@ -48,7 +48,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
-import mx.itson.hogarea.datos.Persona
+import mx.itson.hogarea.dominio.modelo.Persona
 import mx.itson.hogarea.datos.Repositorio
 import mx.itson.hogarea.datos.Sesion
 import mx.itson.hogarea.datos.generarOtroCodigo
@@ -86,7 +86,7 @@ fun MiembrosScreen(onAtras: () -> Unit, onMiembro: (Persona) -> Unit) {
                 color = cs.onSurfaceVariant,
             )
             Card(colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerLow)) {
-                hogar.miembros.forEach { persona ->
+                hogar.personas.forEach { persona ->
                     val esCreador = persona == hogar.creador
                     val rol = Repositorio.rolDe(hogar, persona)
                     ListItem(

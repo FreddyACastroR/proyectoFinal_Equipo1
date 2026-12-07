@@ -47,7 +47,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.mutableIntStateOf
 import kotlinx.coroutines.launch
 import mx.itson.hogarea.datos.Repositorio
-import mx.itson.hogarea.datos.iconosHogar
+import mx.itson.hogarea.ui.componentes.iconosHogar
 import mx.itson.hogarea.ui.componentes.BarraSuperior
 import mx.itson.hogarea.ui.componentes.SelectorIconoColor
 import mx.itson.hogarea.ui.theme.FondoHogarea
@@ -58,14 +58,14 @@ import mx.itson.hogarea.ui.theme.HogareaTheme
 fun CrearHogarScreen(onAtras: () -> Unit, onCrear: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     var nombre by rememberSaveable { mutableStateOf("") }
-    var icono by rememberSaveable { mutableIntStateOf(0) } // posición en iconosHogar
-    var color by rememberSaveable { mutableIntStateOf(0) } // posición en coloresEtiqueta
+    var icono by rememberSaveable { mutableIntStateOf(0) }
+    var color by rememberSaveable { mutableIntStateOf(0) }
     val todas = remember {
         mutableStateListOf("Cocina", "Sala", "Baño", "Recámara principal", "Patio", "Lavandería", "Cochera")
     }
     val elegidas = remember { mutableStateListOf("Cocina", "Sala", "Baño", "Recámara principal", "Patio") }
     var puedenEditar by rememberSaveable { mutableStateOf(true) }
-    var otra by remember { mutableStateOf<String?>(null) } // texto del diálogo "Otra habitación"; null = cerrado
+    var otra by remember { mutableStateOf<String?>(null) }
     val alcance = rememberCoroutineScope()
     var guardando by remember { mutableStateOf(false) }
 
@@ -77,8 +77,11 @@ fun CrearHogarScreen(onAtras: () -> Unit, onCrear: () -> Unit) {
                 onClick = {
                     guardando = true
                     alcance.launch {
-                        Repositorio.crearHogar(nombre.trim(), puedenEditar, icono, color, elegidas.toList())
-                        onCrear()
+                        if (Repositorio.crearHogar(nombre.trim(), puedenEditar, icono, color, elegidas.toList())) {
+                            onCrear()
+                        } else {
+                            guardando = false
+                        }
                     }
                 },
                 enabled = !guardando && nombre.isNotBlank() && Repositorio.hogares.none { it.nombre == nombre.trim() },

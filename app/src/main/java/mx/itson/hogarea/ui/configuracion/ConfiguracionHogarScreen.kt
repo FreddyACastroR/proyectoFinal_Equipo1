@@ -44,10 +44,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import mx.itson.hogarea.datos.Persona
+import mx.itson.hogarea.dominio.modelo.Persona
 import mx.itson.hogarea.datos.Repositorio
 import mx.itson.hogarea.datos.Sesion
-import mx.itson.hogarea.datos.iconosHogar
+import mx.itson.hogarea.ui.componentes.iconosHogar
 import mx.itson.hogarea.datos.textoVence
 import mx.itson.hogarea.ui.componentes.Avatar
 import mx.itson.hogarea.ui.componentes.BarraInferior
@@ -67,7 +67,6 @@ fun ConfiguracionHogarScreen(
     val cs = MaterialTheme.colorScheme
     var menuAbierto by remember { mutableStateOf(false) }
     val miembrosEditan = hogar.miembrosPuedenEditar
-    var recordatorios by remember { mutableStateOf(true) }
     var mostrarDialogo by remember { mutableStateOf(false) }
     val nombreHogar = hogar.nombre
     val totalPredeterminadas = Repositorio.habitaciones.sumOf { it.predeterminadas.size }
@@ -119,7 +118,7 @@ fun ConfiguracionHogarScreen(
             Fila(Icons.Filled.Key, "Código de invitación", "${hogar.codigo} · ${textoVence(hogar).lowercase()}", onMiembros)
 
             Seccion("Habitantes (${hogar.miembros.size})")
-            hogar.miembros.forEach { persona ->
+            hogar.personas.forEach { persona ->
                 val rol = Repositorio.rolDe(hogar, persona)
                 ListItem(
                     headlineContent = { Text(if (persona == Sesion.usuario) "${persona.nombre} (tú)" else persona.nombre) },
@@ -147,9 +146,12 @@ fun ConfiguracionHogarScreen(
                 if (miembrosEditan) "Ahora: pueden ver y editar" else "Ahora: solo pueden ver",
                 miembrosEditan,
             ) { Repositorio.guardarHogar(hogar.copy(miembrosPuedenEditar = it)) }
-            FilaInterruptor(Icons.Filled.Notifications, "Recordatorios para todos", "Avisar a cada miembro", recordatorios) {
-                recordatorios = it
-            }
+            FilaInterruptor(
+                Icons.Filled.Notifications,
+                "Recordatorios para todos",
+                if (hogar.recordatorios) "Los miembros reciben avisos de este hogar" else "Este hogar no envía avisos",
+                hogar.recordatorios,
+            ) { Repositorio.guardarHogar(hogar.copy(recordatorios = it)) }
 
             Row(
                 Modifier.padding(16.dp),

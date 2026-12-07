@@ -1,5 +1,7 @@
 package mx.itson.hogarea.ui.acceso
 
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,21 +51,22 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import mx.itson.hogarea.datos.Sesion
-import mx.itson.hogarea.datos.correoValido
-import mx.itson.hogarea.ui.componentes.HojaHuella
+import mx.itson.hogarea.dominio.reglas.correoValido
 import mx.itson.hogarea.ui.theme.FondoHogarea
 import mx.itson.hogarea.ui.theme.HogareaTheme
 
 @Composable
 fun LoginScreen(onEntrar: () -> Unit, onOlvide: () -> Unit, onRegistro: () -> Unit) {
     val cs = MaterialTheme.colorScheme
-    var correo by rememberSaveable { mutableStateOf("angel@correo.com") }
-    var contrasena by rememberSaveable { mutableStateOf("hogarea123") }
+    var correo by rememberSaveable { mutableStateOf("") }
+    var contrasena by rememberSaveable { mutableStateOf("") }
     var verContrasena by rememberSaveable { mutableStateOf(false) }
-    var error by rememberSaveable { mutableStateOf(false) } // 01c
-    var errorCorreo by rememberSaveable { mutableStateOf(false) } // 01e
-    var errorHuella by rememberSaveable { mutableStateOf(false) } // la huella no sabe con qué cuenta entrar
-    var huella by remember { mutableStateOf(false) } // 01b
+    var error by rememberSaveable { mutableStateOf(false) }
+    var errorCorreo by rememberSaveable { mutableStateOf(false) }
+    var errorHuella by rememberSaveable { mutableStateOf(false) }
+    var entrando by remember { mutableStateOf(false) }
+    var problema by remember { mutableStateOf<String?>(null) }
+    val alcance = rememberCoroutineScope()
 
     Scaffold(containerColor = Color.Transparent) { padding ->
         Column(
@@ -107,7 +110,7 @@ fun LoginScreen(onEntrar: () -> Unit, onOlvide: () -> Unit, onRegistro: () -> Un
                         { Text("Escribe un correo válido, como nombre@correo.com") }
                     }
                     errorHuella -> {
-                        { Text("Para entrar con huella, escribe el correo de tu cuenta.") }
+                        { Text("Esa cuenta no tiene encendida la entrada con huella. Entra con tu contraseña y enciéndela en Perfil, en «Entrar con huella».") }
                     }
                     else -> null
                 },
@@ -125,7 +128,7 @@ fun LoginScreen(onEntrar: () -> Unit, onOlvide: () -> Unit, onRegistro: () -> Un
                 },
                 isError = error,
                 supportingText = if (error) {
-                    { Text("Correo o contraseña incorrectos. Revisa e inténtalo de nuevo.") }
+                    { Text(problema ?: "Correo o contraseña incorrectos. Revisa e inténtalo de nuevo.") }
                 } else {
                     null
                 },
@@ -149,12 +152,18 @@ fun LoginScreen(onEntrar: () -> Unit, onOlvide: () -> Unit, onRegistro: () -> Un
             }
             Button(
                 onClick = {
-                    when {
-                        !correoValido(correo) -> errorCorreo = true
-                        Sesion.iniciar(correo, contrasena) -> onEntrar()
-                        else -> error = true
+                    if (!correoValido(correo)) {
+                        errorCorreo = true
+                    } else {
+                        entrando = true
+                        alcance.launch {
+                            problema = Sesion.iniciar(correo, contrasena)
+                            entrando = false
+                            if (problema == null) onEntrar() else error = true
+                        }
                     }
                 },
+                enabled = !entrando,
                 modifier = Modifier.fillMaxWidth().height(48.dp),
             ) { Text("Iniciar sesión") }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -163,7 +172,7 @@ fun LoginScreen(onEntrar: () -> Unit, onOlvide: () -> Unit, onRegistro: () -> Un
                 HorizontalDivider(Modifier.weight(1f))
             }
             OutlinedButton(
-                onClick = { huella = true },
+                onClick = { errorHuella = true },
                 modifier = Modifier.fillMaxWidth().height(48.dp),
             ) {
                 Icon(Icons.Filled.Fingerprint, contentDescription = null, modifier = Modifier.size(20.dp))
@@ -175,20 +184,6 @@ fun LoginScreen(onEntrar: () -> Unit, onOlvide: () -> Unit, onRegistro: () -> Un
                 TextButton(onClick = onRegistro) { Text("Regístrate") }
             }
         }
-    }
-
-    if (huella) {
-        HojaHuella(
-            titulo = "Inicia sesión en Hogarea",
-            texto = "Usa tu huella digital registrada en este teléfono para entrar sin escribir tu contraseña.",
-            onCancelar = { huella = false },
-            onSensor = {
-                huella = false
-                // La huella confirma que eres tú; el correo escrito dice con qué cuenta de Room entrar
-                if (Sesion.entrarConHuella(correo)) onEntrar() else errorHuella = true
-            },
-            textoCancelar = "Usar contraseña",
-        )
     }
 }
 

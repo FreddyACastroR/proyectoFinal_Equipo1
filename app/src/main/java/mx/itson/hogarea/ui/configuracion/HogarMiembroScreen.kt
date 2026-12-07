@@ -27,7 +27,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.TextButton
 import mx.itson.hogarea.datos.Repositorio
 import mx.itson.hogarea.datos.Sesion
-import mx.itson.hogarea.datos.iconosHogar
+import mx.itson.hogarea.ui.componentes.iconosHogar
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -49,7 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import mx.itson.hogarea.datos.Persona
+import mx.itson.hogarea.dominio.modelo.Persona
 import mx.itson.hogarea.ui.componentes.Avatar
 import mx.itson.hogarea.ui.componentes.BarraInferior
 import mx.itson.hogarea.ui.componentes.BarraSuperior
@@ -63,7 +63,7 @@ fun HogarMiembroScreen(onIrPestana: (String) -> Unit, onSalir: () -> Unit) {
     val yo = Sesion.usuario
     val cs = MaterialTheme.colorScheme
     var menuAbierto by remember { mutableStateOf(false) }
-    var confirmarSalir by remember { mutableStateOf(false) } // 08k
+    var confirmarSalir by remember { mutableStateOf(false) }
     val sinFondo = ListItemDefaults.colors(containerColor = Color.Transparent)
 
     Scaffold(
@@ -127,8 +127,8 @@ fun HogarMiembroScreen(onIrPestana: (String) -> Unit, onSalir: () -> Unit) {
                     headlineContent = { Text("Tu rol: ${Repositorio.rolDe(hogar, yo)}") },
                     supportingContent = {
                         Text(
-                            if (hogar.miembrosPuedenEditar) "Ver, crear y editar tareas, y completar las tuyas"
-                            else "Ver tareas y completar las tuyas",
+                            if (hogar.miembrosPuedenEditar) "Ver, crear y editar tareas, y completar las que te tocan"
+                            else "Ver tareas y completar las que te tocan",
                         )
                     },
                     leadingContent = { Icon(Icons.Filled.Person, contentDescription = null) },
@@ -137,7 +137,7 @@ fun HogarMiembroScreen(onIrPestana: (String) -> Unit, onSalir: () -> Unit) {
             }
             Text("Habitantes (${hogar.miembros.size})", style = MaterialTheme.typography.titleSmall, color = cs.primary)
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerLow)) {
-                hogar.miembros.forEach { persona ->
+                hogar.personas.forEach { persona ->
                     val nombre = persona.nombre.substringBefore(" ")
                     val rol = Repositorio.rolDe(hogar, persona)
                     ListItem(
@@ -166,7 +166,7 @@ fun HogarMiembroScreen(onIrPestana: (String) -> Unit, onSalir: () -> Unit) {
         AlertDialog(
             onDismissRequest = { confirmarSalir = false },
             title = { Text("¿Salir de ${hogar.nombre}?") },
-            text = { Text("Dejarás de ver sus tareas. Podrás volver a unirte con el código de invitación.") },
+            text = { Text("Dejarás de ver sus tareas y las que tenías quedarán sin asignar. Podrás volver a unirte con el código de invitación.") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmarSalir = false

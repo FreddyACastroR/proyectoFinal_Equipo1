@@ -17,7 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import mx.itson.hogarea.datos.Persona
+import mx.itson.hogarea.dominio.modelo.Persona
 import mx.itson.hogarea.ui.componentes.Avatar
 import mx.itson.hogarea.ui.theme.Bronce
 import mx.itson.hogarea.ui.theme.BronceOscuro

@@ -44,12 +44,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import mx.itson.hogarea.datos.Persona
+import mx.itson.hogarea.dominio.modelo.Persona
 import mx.itson.hogarea.datos.Repositorio
 import mx.itson.hogarea.datos.Sesion
 import mx.itson.hogarea.datos.esAdmin
 import mx.itson.hogarea.datos.fechaUnion
-import mx.itson.hogarea.datos.rolesFamiliares
+import mx.itson.hogarea.dominio.reglas.parentescos
 import mx.itson.hogarea.ui.componentes.Avatar
 import mx.itson.hogarea.ui.componentes.BarraSuperior
 import mx.itson.hogarea.ui.theme.FondoHogarea
@@ -62,9 +62,9 @@ fun MiembroScreen(persona: Persona, onAtras: () -> Unit) {
     val administro = esAdmin(hogar)
     val esCreador = persona == hogar.creador
     val rol = Repositorio.rolDe(hogar, persona)
-    val completadas = Repositorio.completadasDelMes(persona)
-    var cambiarRol by remember { mutableStateOf(false) }   // 08e-b
-    var confirmarQuitar by remember { mutableStateOf(false) } // 08k
+    val completadas = Repositorio.completadasDelMes(persona, hogar)
+    var cambiarRol by remember { mutableStateOf(false) }
+    var confirmarQuitar by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = Color.Transparent,
@@ -112,7 +112,7 @@ fun MiembroScreen(persona: Persona, onAtras: () -> Unit) {
                     }
                 }
                 Dato(Icons.Filled.Event, "Se unió", fechaUnion(hogar, persona))
-                Dato(Icons.Filled.CheckCircle, "Este mes", "$completadas tareas completadas")
+                Dato(Icons.Filled.CheckCircle, "Este mes", if (completadas == 1) "1 tarea completada" else "$completadas tareas completadas")
             }
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerLow)) {
                 Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -140,7 +140,7 @@ fun MiembroScreen(persona: Persona, onAtras: () -> Unit) {
             title = { Text("Rol de ${persona.nombre.substringBefore(" ")}") },
             text = {
                 Column {
-                    rolesFamiliares.forEach { opcion ->
+                    parentescos.forEach { opcion ->
                         Row(
                             Modifier
                                 .fillMaxWidth()
@@ -169,7 +169,7 @@ fun MiembroScreen(persona: Persona, onAtras: () -> Unit) {
         AlertDialog(
             onDismissRequest = { confirmarQuitar = false },
             title = { Text("¿Quitar a ${persona.nombre.substringBefore(" ")}?") },
-            text = { Text("Dejará de ver ${hogar.nombre} y sus tareas. Podrá volver a unirse con el código de invitación.") },
+            text = { Text("Dejará de ver ${hogar.nombre} y las tareas que tenía quedarán sin asignar. Podrá volver a unirse con el código de invitación.") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmarQuitar = false
