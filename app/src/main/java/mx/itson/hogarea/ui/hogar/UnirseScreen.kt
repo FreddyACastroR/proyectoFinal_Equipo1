@@ -25,27 +25,23 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
-import mx.itson.hogarea.datos.ResultadoCodigo
-import mx.itson.hogarea.datos.buscarHogar
-import mx.itson.hogarea.datos.unirseAlHogar
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import mx.itson.hogarea.dominio.modelo.Invitacion
+import mx.itson.hogarea.dominio.modelo.Persona
 import mx.itson.hogarea.ui.componentes.Avatar
 import mx.itson.hogarea.ui.componentes.BarraSuperior
+import mx.itson.hogarea.ui.componentes.rememberMensajes
 import mx.itson.hogarea.ui.theme.Exito
 import mx.itson.hogarea.ui.theme.ExitoOscuro
 import mx.itson.hogarea.ui.theme.FondoHogarea
@@ -53,37 +49,48 @@ import mx.itson.hogarea.ui.theme.HogareaTheme
 import mx.itson.hogarea.ui.theme.LocalTema
 
 @Composable
-fun UnirseScreen(onAtras: () -> Unit, onUnirme: (puedeEditar: Boolean) -> Unit) {
+fun UnirseRuta(
+    onAtras: () -> Unit,
+    onUnido: () -> Unit,
+    viewModel: UnirseViewModel = viewModel(factory = UnirseViewModel.Fabrica),
+) {
+    val estado by viewModel.estado.collectAsStateWithLifecycle()
+    UnirseScreen(
+        estado = estado,
+        onAtras = onAtras,
+        onCambiarCodigo = viewModel::cambiarCodigo,
+        onUnirme = { viewModel.unirme(onUnido) },
+        onMensajeVisto = viewModel::mensajeVisto,
+    )
+}
+
+@Composable
+fun UnirseScreen(
+    estado: UnirseUiState,
+    onAtras: () -> Unit,
+    onCambiarCodigo: (String) -> Unit,
+    onUnirme: () -> Unit,
+    onMensajeVisto: () -> Unit,
+) {
     val cs = MaterialTheme.colorScheme
-    var codigo by rememberSaveable { mutableStateOf("") }
-    var resultado by remember { mutableStateOf<ResultadoCodigo?>(null) }
-    var uniendo by remember { mutableStateOf(false) }
-    val alcance = rememberCoroutineScope()
-    LaunchedEffect(codigo) {
-        resultado = if (codigo.length == 9) buscarHogar(codigo) else null
-    }
-    val hogar = (resultado as? ResultadoCodigo.Encontrado)?.hogar
-    val error = (resultado as? ResultadoCodigo.Problema)?.mensaje
+    val hogar = estado.invitacion
+    val error = estado.error
+    val mensajes = rememberMensajes(estado.mensaje, onMensajeVisto)
 
     Scaffold(
         containerColor = Color.Transparent,
+        snackbarHost = { SnackbarHost(mensajes) },
         topBar = { BarraSuperior("Unirme a un hogar", onAtras = onAtras) },
         bottomBar = {
             Button(
-                onClick = {
-                    val elegido = hogar ?: return@Button
-                    uniendo = true
-                    alcance.launch {
-                        if (unirseAlHogar(elegido)) onUnirme(elegido.puedenEditar) else uniendo = false
-                    }
-                },
-                enabled = hogar != null && !uniendo,
+                onClick = onUnirme,
+                enabled = estado.puedeUnirse,
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
                     .padding(16.dp)
                     .height(48.dp),
-            ) { Text("Unirme al hogar") }
+            ) { Text(if (estado.uniendo) "Uniéndote…" else "Unirme al hogar") }
         },
     ) { padding ->
         Column(
@@ -94,17 +101,18 @@ fun UnirseScreen(onAtras: () -> Unit, onUnirme: (puedeEditar: Boolean) -> Unit) 
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(
-                "Escribe el código de invitación que te compartió el creador del hogar.",
+                "Escribe el código de invitación que te compartió un administrador del hogar.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = cs.onSurfaceVariant,
             )
             OutlinedTextField(
-                value = codigo,
-                onValueChange = { codigo = it.uppercase().take(9) },
+                value = estado.codigo,
+                onValueChange = onCambiarCodigo,
+                enabled = !estado.uniendo,
                 label = { Text("Código de invitación") },
                 leadingIcon = { Icon(Icons.Filled.Key, contentDescription = null) },
                 isError = error != null,
-                supportingText = { Text(error ?: "Ejemplo: CASA-7Q29") },
+                supportingText = { Text(error ?: if (estado.buscando) "Buscando el hogar…" else "Ejemplo: CASA-7Q29") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -125,9 +133,10 @@ fun UnirseScreen(onAtras: () -> Unit, onUnirme: (puedeEditar: Boolean) -> Unit) 
                             }
                             Spacer(Modifier.width(12.dp))
                             Column {
+                                val cuantos = "${hogar.miembros.size} ${if (hogar.miembros.size == 1) "miembro" else "miembros"}"
                                 Text(hogar.nombre, style = MaterialTheme.typography.titleMedium)
                                 Text(
-                                    "Creado por ${hogar.creador} · ${hogar.miembros.size} ${if (hogar.miembros.size == 1) "miembro" else "miembros"}",
+                                    if (hogar.creador.isBlank()) cuantos else "Creado por ${hogar.creador} · $cuantos",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = cs.onSurfaceVariant,
                                 )
@@ -139,7 +148,7 @@ fun UnirseScreen(onAtras: () -> Unit, onUnirme: (puedeEditar: Boolean) -> Unit) 
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Filled.Visibility, contentDescription = null, modifier = Modifier.size(18.dp), tint = cs.onSurfaceVariant)
                             Text(
-                                if (hogar.puedenEditar) {
+                                if (hogar.miembrosPuedenEditar) {
                                     "En este hogar podrás ver, crear y editar tareas, y completar las tuyas."
                                 } else {
                                     "En este hogar podrás ver tus tareas y completarlas, pero no editarlas."
@@ -159,6 +168,27 @@ fun UnirseScreen(onAtras: () -> Unit, onUnirme: (puedeEditar: Boolean) -> Unit) 
 @Composable
 private fun UnirsePreview() {
     HogareaTheme(oscuro = false, onCambiarTema = {}) {
-        FondoHogarea { UnirseScreen(onAtras = {}, onUnirme = {}) }
+        FondoHogarea {
+            UnirseScreen(
+                estado = UnirseUiState(
+                    codigo = "CASA-7Q29",
+                    invitacion = Invitacion(
+                        codigo = "CASA-7Q29",
+                        hogarId = "h1",
+                        nombre = "Casa Nainari",
+                        creador = "Ángel",
+                        miembros = listOf(
+                            Persona("angel", "Ángel Soto", "angel@correo.com"),
+                            Persona("ruben", "Rubén Díaz", "ruben@correo.com"),
+                        ),
+                        miembrosPuedenEditar = true,
+                    ),
+                ),
+                onAtras = {},
+                onCambiarCodigo = {},
+                onUnirme = {},
+                onMensajeVisto = {},
+            )
+        }
     }
 }
