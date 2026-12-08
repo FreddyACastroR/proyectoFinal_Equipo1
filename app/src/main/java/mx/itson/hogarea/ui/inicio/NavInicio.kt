@@ -8,7 +8,7 @@ import mx.itson.hogarea.ui.navegacion.irAPestana
 
 fun NavGraphBuilder.inicio(nav: NavController) {
     composable(Rutas.MIS_TAREAS) {
-        MisTareasScreen(
+        MisTareasRuta(
             onIrPestana = nav::irAPestana,
             onNotificaciones = { nav.navigate(Rutas.NOTIFICACIONES) },
             onNuevaTarea = { nav.navigate(Rutas.NUEVA_TAREA) },
