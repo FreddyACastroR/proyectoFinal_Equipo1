@@ -24,12 +24,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import mx.itson.hogarea.dominio.modelo.Hogar
 import mx.itson.hogarea.ui.theme.HogareaTheme
 
+private const val TODOS = "Todos mis hogares"
+
 @Composable
-fun SelectorHogar(valor: String, opciones: List<String>, onElegir: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun SelectorHogar(hogares: List<Hogar>, elegidoId: String, onElegir: (String) -> Unit, modifier: Modifier = Modifier) {
     val cs = MaterialTheme.colorScheme
     var abierto by remember { mutableStateOf(false) }
+    val opciones = listOf("" to TODOS) + hogares.map { it.id to it.nombre }
+    val valor = opciones.firstOrNull { it.first == elegidoId }?.second ?: TODOS
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Mostrar:", style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
         Box {
@@ -44,11 +49,11 @@ fun SelectorHogar(valor: String, opciones: List<String>, onElegir: (Int) -> Unit
                 border = null,
             )
             DropdownMenu(expanded = abierto, onDismissRequest = { abierto = false }) {
-                opciones.forEachIndexed { i, opcion ->
+                opciones.forEach { (id, nombre) ->
                     DropdownMenuItem(
-                        text = { Text(opcion) },
+                        text = { Text(nombre) },
                         onClick = {
-                            onElegir(i)
+                            onElegir(id)
                             abierto = false
                         },
                     )
@@ -62,6 +67,11 @@ fun SelectorHogar(valor: String, opciones: List<String>, onElegir: (Int) -> Unit
 @Composable
 private fun SelectorHogarPreview() {
     HogareaTheme(oscuro = false, onCambiarTema = {}) {
-        SelectorHogar("Todos mis hogares", listOf("Todos mis hogares"), onElegir = {}, modifier = Modifier.padding(16.dp))
+        SelectorHogar(
+            hogares = listOf(Hogar(id = "h1", nombre = "Casa Nainari"), Hogar(id = "h2", nombre = "Depa Obregón")),
+            elegidoId = "h1",
+            onElegir = {},
+            modifier = Modifier.padding(16.dp),
+        )
     }
 }

@@ -1,8 +1,8 @@
 package mx.itson.hogarea.ui.detalle
 
-import mx.itson.hogarea.dominio.reglas.fechaDeHoy
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -16,9 +16,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
@@ -27,7 +29,6 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
@@ -38,12 +39,15 @@ import androidx.compose.material.icons.filled.Weekend
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -51,23 +55,29 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import mx.itson.hogarea.dominio.modelo.Completada
 import mx.itson.hogarea.dominio.modelo.Estado
 import mx.itson.hogarea.dominio.modelo.Persona
-import mx.itson.hogarea.datos.Repositorio
+import mx.itson.hogarea.dominio.modelo.Tarea
 import mx.itson.hogarea.dominio.modelo.Turno
 import mx.itson.hogarea.dominio.reglas.aQuienLeToca
 import mx.itson.hogarea.dominio.reglas.enumerar
 import mx.itson.hogarea.dominio.reglas.esDe
 import mx.itson.hogarea.dominio.reglas.esRecurrente
 import mx.itson.hogarea.dominio.reglas.fechaCorta
+import mx.itson.hogarea.dominio.reglas.fechaDeHoy
 import mx.itson.hogarea.dominio.reglas.fechaLarga
 import mx.itson.hogarea.dominio.reglas.porTurnos
 import mx.itson.hogarea.dominio.reglas.proximas
 import mx.itson.hogarea.dominio.reglas.textoDias
+import mx.itson.hogarea.dominio.reglas.turnoDe
 import mx.itson.hogarea.ui.componentes.Avatar
 import mx.itson.hogarea.ui.componentes.BarraSuperior
+import mx.itson.hogarea.ui.componentes.IconoTarea
+import mx.itson.hogarea.ui.componentes.rememberMensajes
 import mx.itson.hogarea.ui.theme.FondoHogarea
 import mx.itson.hogarea.ui.theme.HogareaTheme
 import java.time.LocalDate
@@ -75,26 +85,32 @@ import java.time.LocalDate
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DetalleTareaScreen(
-    turno: Turno,
-    puedeEditar: Boolean,
-    puedeCompletar: Boolean,
+    estado: DetalleTareaUiState,
     onAtras: () -> Unit,
     onEditar: () -> Unit,
     onPausar: () -> Unit,
     onReanudar: () -> Unit,
     onEliminar: () -> Unit,
     onCompletar: () -> Unit,
-    hoy: LocalDate = fechaDeHoy(),
+    onDesmarcar: () -> Unit,
+    onMensajeVisto: () -> Unit,
 ) {
+    val turno = estado.turno
+    if (turno == null) {
+        if (!estado.cargando && !estado.enviando) TareaNoDisponible(onAtras)
+        return
+    }
     val tarea = turno.tarea
-    val hogar = Repositorio.hogar(tarea.hogarId)
+    val hoy = estado.hoy
+    val puedeEditar = estado.puedeEditar
+    val enPausa = estado.enPausa
     val cs = MaterialTheme.colorScheme
-    val hasta = tarea.pausadaHasta
-    val enPausa = hasta != null && hasta >= hoy
     val siguientes = if (tarea.porTurnos) proximas(tarea, turno.fecha.plusDays(1), tarea.asignados.size * 3) else emptyList()
+    val mensajes = rememberMensajes(estado.mensaje, onMensajeVisto)
 
     Scaffold(
         containerColor = Color.Transparent,
+        snackbarHost = { SnackbarHost(mensajes) },
         topBar = {
             BarraSuperior("Detalle de la tarea", onAtras = onAtras) {
                 if (puedeEditar) {
@@ -103,19 +119,24 @@ fun DetalleTareaScreen(
             }
         },
         bottomBar = {
-            if (puedeCompletar) {
-                Button(
+            when {
+                turno.estado != Estado.COMPLETADA -> BotonConMotivo(
+                    texto = "Marcar como completada",
+                    icono = Icons.Filled.Check,
+                    habilitado = estado.puedeCompletar && !estado.enviando,
+                    esperando = estado.enCurso == AccionDetalle.COMPLETAR,
+                    motivo = estado.motivoCompletar,
                     onClick = onCompletar,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(16.dp)
-                        .height(48.dp),
-                ) {
-                    Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Marcar como completada")
-                }
+                )
+                estado.muestraDesmarcar -> BotonConMotivo(
+                    texto = "Desmarcar",
+                    icono = Icons.AutoMirrored.Filled.Undo,
+                    habilitado = estado.puedeDesmarcar && !estado.enviando,
+                    esperando = estado.enCurso == AccionDetalle.DESMARCAR,
+                    motivo = estado.motivoDesmarcar,
+                    onClick = onDesmarcar,
+                    secundario = true,
+                )
             }
         },
     ) { padding ->
@@ -129,14 +150,30 @@ fun DetalleTareaScreen(
         ) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when (turno.estado) {
-                    Estado.PENDIENTE -> Etiqueta(Icons.Filled.Schedule, "Pendiente", cs.tertiaryContainer, cs.onTertiaryContainer)
+                    Estado.PENDIENTE -> Etiqueta(
+                        Icons.Filled.Schedule,
+                        if (estado.atrasada.isEmpty()) "Pendiente" else "Atrasada",
+                        cs.tertiaryContainer,
+                        cs.onTertiaryContainer,
+                    )
                     Estado.PAUSADA -> Etiqueta(Icons.Filled.Pause, "Pausada", cs.surfaceContainerHighest, cs.onSurfaceVariant)
                     Estado.COMPLETADA -> Etiqueta(Icons.Filled.Check, "Completada", cs.primaryContainer, cs.onPrimaryContainer)
                 }
                 Etiqueta(Icons.Filled.Weekend, tarea.habitacion, cs.surfaceContainerHigh, cs.onSurface)
                 Etiqueta(Icons.Filled.Home, tarea.hogar, cs.surfaceContainerHigh, cs.onSurface)
             }
-            Text(tarea.nombre, style = MaterialTheme.typography.headlineMedium)
+            if (estado.atrasada.isNotEmpty()) {
+                Text(estado.atrasada, style = MaterialTheme.typography.bodyMedium, color = cs.tertiary)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(
+                    Modifier.size(48.dp).clip(CircleShape).background(cs.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    IconoTarea(tarea.icono, tint = cs.onPrimaryContainer)
+                }
+                Text(tarea.nombre, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+            }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Descripción", style = MaterialTheme.typography.titleSmall)
                 Text(
@@ -150,26 +187,12 @@ fun DetalleTareaScreen(
                 if (tarea.esRecurrente) Dato(Icons.Filled.DateRange, "Días", textoDias(tarea.dias))
                 Dato(Icons.Filled.Repeat, "Recurrencia", tarea.recurrencia)
                 Dato(Icons.Filled.Shuffle, "Reparto", tarea.reparto)
-                Dato(Icons.Filled.Checklist, "Tipo", if (tarea.predeterminada) "Predeterminada" else "Propia")
+                Dato(Icons.Filled.Checklist, "Tipo", if (tarea.predeterminada) "Predeterminada de ${tarea.habitacion}" else "Propia")
             }
-            when {
-                turno.estado == Estado.COMPLETADA -> Aviso(
-                    Icons.Filled.CheckCircle,
-                    listOfNotNull(
-                        turno.hecha?.let { "Se completó el ${fechaLarga(it.fecha).lowercase()}." },
-                        turno.hecha?.takeIf { it.puntos > 0 && it.quienes.isNotEmpty() }?.let {
-                            "+${it.puntos} puntos para ${enumerar(it.quienes.map { p -> p.corto })}."
-                        },
-                    ).joinToString(" "),
-                )
-                turno.estado == Estado.PAUSADA && hasta != null -> Aviso(
-                    Icons.Filled.Pause,
-                    "Está pausada hasta el ${fechaLarga(hasta).lowercase()}. Mientras tanto no cuenta como pendiente.",
-                )
-                turno.fecha > hoy -> Aviso(
-                    Icons.Filled.Info,
-                    "Se podrá completar a partir del ${fechaLarga(turno.fecha).lowercase()}.",
-                )
+            when (turno.estado) {
+                Estado.COMPLETADA -> turno.hecha?.let { Aviso(Icons.Filled.CheckCircle, textoCompletada(it, estado.completadaPor)) }
+                Estado.PAUSADA -> Aviso(Icons.Filled.Pause, "Mientras esté pausada no cuenta como pendiente.")
+                Estado.PENDIENTE -> Unit
             }
             Text("Asignados", style = MaterialTheme.typography.titleSmall)
             if (tarea.asignados.isEmpty()) {
@@ -194,10 +217,11 @@ fun DetalleTareaScreen(
                     }
                 }
             }
-            if (puedeEditar) {
+            if (estado.puedeAdministrar) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     FilledTonalButton(
                         onClick = if (enPausa) onReanudar else onPausar,
+                        enabled = !estado.enviando,
                         modifier = Modifier.weight(1f).height(48.dp),
                     ) {
                         Icon(
@@ -208,25 +232,35 @@ fun DetalleTareaScreen(
                         Spacer(Modifier.width(8.dp))
                         Text(if (enPausa) "Reanudar" else "Pausar")
                     }
-                    OutlinedButton(onClick = onEliminar, modifier = Modifier.weight(1f).height(48.dp)) {
+                    OutlinedButton(
+                        onClick = onEliminar,
+                        enabled = !estado.enviando,
+                        modifier = Modifier.weight(1f).height(48.dp),
+                    ) {
                         Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("Eliminar")
                     }
                 }
                 Text(
-                    "Solo quien administra el hogar o a quien le toca puede completar esta tarea. Eliminar pide tu huella.",
+                    "Solo un administrador del hogar o a quien le toca puede completar esta tarea. Eliminar pide tu huella.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = cs.onSurfaceVariant,
                 )
             } else {
+                val quien = "un administrador del hogar${textoAdministradores(estado.administradores)}"
                 Card(
                     colors = CardDefaults.cardColors(containerColor = cs.tertiaryContainer, contentColor = cs.onTertiaryContainer),
                 ) {
                     Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Icon(Icons.Filled.Visibility, contentDescription = null)
                         Text(
-                            "En este hogar solo puedes ver las tareas y completar las que te tocan. Editar, pausar y eliminar le toca a ${hogar.creador.corto}, quien lo administra.",
+                            if (puedeEditar) {
+                                "Puedes editar esta tarea y completar las que te tocan. Pausarla o eliminarla le toca a $quien."
+                            } else {
+                                "En este hogar solo puedes ver las tareas y completar las que te tocan. " +
+                                    "Editar, pausar y eliminar le toca a $quien."
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
@@ -235,6 +269,18 @@ fun DetalleTareaScreen(
         }
     }
 }
+
+private fun textoCompletada(hecha: Completada, completadaPor: String): String {
+    val fecha = fechaLarga(hecha.fecha).lowercase()
+    return listOfNotNull(
+        if (completadaPor.isEmpty()) "Se completó el $fecha." else "Lo completó $completadaPor el $fecha.",
+        hecha.takeIf { it.puntos > 0 && it.quienes.isNotEmpty() }?.let {
+            "+${it.puntos} puntos para ${enumerar(it.quienes.map { p -> p.corto })}."
+        },
+    ).joinToString(" ")
+}
+
+private fun textoAdministradores(nombres: List<String>): String = if (nombres.isEmpty()) "" else ": ${enumerar(nombres)}"
 
 private fun textoAsignado(turno: Turno, persona: Persona, leToca: Boolean, siguientes: List<LocalDate>, hoy: LocalDate): String {
     val tarea = turno.tarea
@@ -246,6 +292,66 @@ private fun textoAsignado(turno: Turno, persona: Persona, leToca: Boolean, sigui
         else -> siguientes.firstOrNull { dia -> aQuienLeToca(tarea, dia).any { it.id == persona.id } }
             ?.let { "Siguiente turno: ${fechaCorta(it)}" }
             ?: "Sin turno próximo"
+    }
+}
+
+@Composable
+private fun BotonConMotivo(
+    texto: String,
+    icono: ImageVector,
+    habilitado: Boolean,
+    esperando: Boolean,
+    motivo: String,
+    onClick: () -> Unit,
+    secundario: Boolean = false,
+) {
+    val contenido: @Composable () -> Unit = {
+        if (esperando) {
+            CircularProgressIndicator(Modifier.size(18.dp), color = LocalContentColor.current, strokeWidth = 2.dp)
+        } else {
+            Icon(icono, contentDescription = null, modifier = Modifier.size(18.dp))
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(texto)
+    }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        val tamano = Modifier.fillMaxWidth().height(48.dp)
+        if (secundario) {
+            OutlinedButton(onClick = onClick, enabled = habilitado, modifier = tamano) { contenido() }
+        } else {
+            Button(onClick = onClick, enabled = habilitado, modifier = tamano) { contenido() }
+        }
+        if (motivo.isNotEmpty()) {
+            Text(
+                motivo,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun TareaNoDisponible(onAtras: () -> Unit) {
+    Scaffold(
+        containerColor = Color.Transparent,
+        topBar = { BarraSuperior("Detalle de la tarea", onAtras = onAtras) },
+    ) { padding ->
+        Text(
+            "Esta tarea ya no existe.",
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(padding).fillMaxWidth().padding(24.dp),
+        )
     }
 }
 
@@ -288,22 +394,66 @@ private fun Dato(icono: ImageVector, etiqueta: String, valor: String) {
     }
 }
 
-@Preview(showBackground = true, widthDp = 360, heightDp = 800)
+private fun estadoDeEjemplo(completada: Boolean): DetalleTareaUiState {
+    val hoy = fechaDeHoy()
+    val angel = Persona("angel", "Ángel Soto", "angel@correo.com")
+    val ruben = Persona("ruben", "Rubén Díaz", "ruben@correo.com")
+    val tarea = Tarea(
+        id = "t1",
+        nombre = "Barrer la sala",
+        hogar = "Casa Nainari",
+        habitacion = "Sala",
+        asignados = listOf(angel, ruben),
+        descripcion = "Barrer y recoger lo que esté en el piso.",
+        reparto = "Dividir días · al azar",
+        predeterminada = true,
+        dias = setOf(0, 2, 4),
+        fechaInicio = hoy.minusWeeks(2),
+        hogarId = "h1",
+        icono = "escoba",
+    )
+    val hecha = Completada("Barrer la sala", "Sala · Casa Nainari", listOf(angel), 10, hoy, "h1", "t1", hoy, "escoba", "angel")
+    return DetalleTareaUiState(
+        cargando = false,
+        turno = turnoDe(tarea, hoy, hecha.takeIf { completada }),
+        hoy = hoy,
+        puedeEditar = !completada,
+        puedeAdministrar = !completada,
+        administradores = listOf("Ángel"),
+        motivoCompletar = if (completada) "" else "Se podrá completar a partir del ${fechaLarga(hoy.plusDays(1)).lowercase()}.",
+        completadaPor = if (completada) "Ángel" else "",
+        muestraDesmarcar = completada,
+        puedeDesmarcar = completada,
+    )
+}
+
 @Composable
-private fun DetalleTareaPreview() {
+private fun DetalleTareaEjemplo(completada: Boolean) {
     HogareaTheme(oscuro = false, onCambiarTema = {}) {
         FondoHogarea {
             DetalleTareaScreen(
-                turno = Repositorio.turno(Repositorio.tareas.first(), fechaDeHoy()),
-                puedeEditar = true,
-                puedeCompletar = true,
+                estado = estadoDeEjemplo(completada),
                 onAtras = {},
                 onEditar = {},
                 onPausar = {},
                 onReanudar = {},
                 onEliminar = {},
                 onCompletar = {},
+                onDesmarcar = {},
+                onMensajeVisto = {},
             )
         }
     }
+}
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 800)
+@Composable
+private fun DetalleTareaPreview() {
+    DetalleTareaEjemplo(completada = false)
+}
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 800)
+@Composable
+private fun DetalleTareaCompletadaPreview() {
+    DetalleTareaEjemplo(completada = true)
 }

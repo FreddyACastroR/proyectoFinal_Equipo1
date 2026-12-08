@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Key
@@ -24,7 +25,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,14 +36,47 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import mx.itson.hogarea.datos.Sesion
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import mx.itson.hogarea.ui.componentes.BarraSuperior
 import mx.itson.hogarea.ui.theme.FondoHogarea
 import mx.itson.hogarea.ui.theme.HogareaTheme
 
 @Composable
-fun BienvenidaScreen(onCrear: () -> Unit, onUnirse: () -> Unit) {
+fun BienvenidaRuta(
+    onCrear: () -> Unit,
+    onUnirse: () -> Unit,
+    onSesionCerrada: () -> Unit,
+    onConHogares: () -> Unit,
+    viewModel: BienvenidaViewModel = viewModel(factory = BienvenidaViewModel.Fabrica),
+) {
+    val estado by viewModel.estado.collectAsStateWithLifecycle()
+    LaunchedEffect(estado.conHogares) {
+        if (estado.conHogares) onConHogares()
+    }
+    BienvenidaScreen(
+        estado = estado,
+        onCrear = onCrear,
+        onUnirse = onUnirse,
+        onCerrarSesion = { viewModel.cerrarSesion(onSesionCerrada) },
+    )
+}
+
+@Composable
+fun BienvenidaScreen(estado: BienvenidaUiState, onCrear: () -> Unit, onUnirse: () -> Unit, onCerrarSesion: () -> Unit) {
     val cs = MaterialTheme.colorScheme
-    Scaffold(containerColor = Color.Transparent) { padding ->
+    Scaffold(
+        containerColor = Color.Transparent,
+        topBar = {
+            BarraSuperior("Hogarea") {
+                TextButton(onClick = onCerrarSesion, enabled = !estado.saliendo) {
+                    Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Cerrar sesión")
+                }
+            }
+        },
+    ) { padding ->
         Column(
             Modifier
                 .padding(padding)
@@ -47,8 +84,15 @@ fun BienvenidaScreen(onCrear: () -> Unit, onUnirse: () -> Unit) {
                 .padding(horizontal = 24.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Spacer(Modifier.height(24.dp))
-            Text("¡Hola, ${Sesion.usuario.nombre.substringBefore(" ")}!", style = MaterialTheme.typography.headlineMedium)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    if (estado.nombre.isEmpty()) "¡Hola!" else "¡Hola, ${estado.nombre}!",
+                    style = MaterialTheme.typography.headlineMedium,
+                )
+                if (estado.correo.isNotEmpty()) {
+                    Text("Entraste como ${estado.correo}", style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+                }
+            }
             Text(
                 "Para empezar, crea tu hogar o únete a uno con el código que te compartieron.",
                 style = MaterialTheme.typography.bodyLarge,
@@ -57,11 +101,11 @@ fun BienvenidaScreen(onCrear: () -> Unit, onUnirse: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             Opcion(
                 Icons.Filled.Home, cs.primaryContainer, cs.onPrimaryContainer, "Crear un hogar",
-                "Serás el creador: decides las habitaciones y quién puede editar las tareas.", onCrear,
+                "Serás su administrador: decides las habitaciones y quién puede editar las tareas.", onCrear,
             )
             Opcion(
                 Icons.Filled.Key, cs.tertiaryContainer, cs.onTertiaryContainer, "Unirme con un código",
-                "Pídele el código de invitación a quien creó el hogar.", onUnirse,
+                "Pídele el código de invitación a un administrador del hogar.", onUnirse,
             )
             Spacer(Modifier.weight(1f))
             Card(colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerLow)) {
@@ -103,6 +147,13 @@ private fun Opcion(icono: ImageVector, fondo: Color, color: Color, titulo: Strin
 @Composable
 private fun BienvenidaPreview() {
     HogareaTheme(oscuro = false, onCambiarTema = {}) {
-        FondoHogarea { BienvenidaScreen(onCrear = {}, onUnirse = {}) }
+        FondoHogarea {
+            BienvenidaScreen(
+                estado = BienvenidaUiState(nombre = "Ángel", correo = "angel@correo.com"),
+                onCrear = {},
+                onUnirse = {},
+                onCerrarSesion = {},
+            )
+        }
     }
 }

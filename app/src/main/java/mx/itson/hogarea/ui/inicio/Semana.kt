@@ -1,6 +1,5 @@
 package mx.itson.hogarea.ui.inicio
 
-import mx.itson.hogarea.dominio.reglas.fechaDeHoy
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -41,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import mx.itson.hogarea.dominio.reglas.fechaDeHoy
 import mx.itson.hogarea.dominio.reglas.fechaLarga
 import mx.itson.hogarea.dominio.reglas.letrasDia
 import mx.itson.hogarea.dominio.reglas.lunesDe
@@ -56,15 +56,17 @@ private const val SEMANA_DE_HOY = 520
 @Composable
 fun rememberSemanas(): PagerState = rememberPagerState(initialPage = SEMANA_DE_HOY) { SEMANA_DE_HOY * 2 + 1 }
 
+fun semanaDePagina(pagina: Int): Int = pagina - SEMANA_DE_HOY
+
 fun fechaDeSemana(pagina: Int, diaDeSemana: Int, hoy: LocalDate): LocalDate =
-    lunesDe(hoy).plusWeeks((pagina - SEMANA_DE_HOY).toLong()).plusDays(diaDeSemana.toLong())
+    lunesDe(hoy).plusWeeks(semanaDePagina(pagina).toLong()).plusDays(diaDeSemana.toLong())
 
 @Composable
 fun Semana(
     semanas: PagerState,
     diaDeSemana: Int,
     onElegirDia: (Int) -> Unit,
-    conTareas: (LocalDate) -> Boolean,
+    diasConTareas: Set<LocalDate>,
     modifier: Modifier = Modifier,
     hoy: LocalDate = fechaDeHoy(),
 ) {
@@ -100,7 +102,7 @@ fun Semana(
                         fecha = fecha,
                         elegido = i == diaDeSemana,
                         esHoy = fecha == hoy,
-                        conTareas = conTareas(fecha),
+                        conTareas = fecha in diasConTareas,
                         onClick = {
                             onElegirDia(i)
                             if (pagina != semanas.currentPage) alcance.launch { semanas.animateScrollToPage(pagina) }
@@ -184,7 +186,13 @@ private fun SemanaPreview() {
         val semanas = rememberSemanas()
         var dia by remember { mutableIntStateOf(hoy.dayOfWeek.value - 1) }
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Semana(semanas, dia, onElegirDia = { dia = it }, conTareas = { it.dayOfMonth % 2 == 0 }, hoy = hoy)
+            Semana(
+                semanas = semanas,
+                diaDeSemana = dia,
+                onElegirDia = { dia = it },
+                diasConTareas = setOf(lunesDe(hoy), lunesDe(hoy).plusDays(2), lunesDe(hoy).plusDays(5)),
+                hoy = hoy,
+            )
             ProgresoDelDia(tituloDia(fechaDeSemana(semanas.settledPage, dia, hoy), hoy), completadas = 3, total = 5)
         }
     }

@@ -1,6 +1,5 @@
 package mx.itson.hogarea.ui.inicio
 
-import mx.itson.hogarea.dominio.reglas.fechaDeHoy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,20 +17,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import mx.itson.hogarea.dominio.modelo.Estado
-import mx.itson.hogarea.datos.Repositorio
-import mx.itson.hogarea.datos.Sesion
-import mx.itson.hogarea.datos.puedeEditarTareas
+import mx.itson.hogarea.dominio.modelo.Hogar
+import mx.itson.hogarea.dominio.reglas.fechaDeHoy
+import mx.itson.hogarea.dominio.reglas.lunesDe
 import mx.itson.hogarea.dominio.reglas.tituloDia
-import mx.itson.hogarea.dominio.reglas.turnosVisibles
 import mx.itson.hogarea.ui.componentes.BarraInferior
 import mx.itson.hogarea.ui.componentes.BarraSuperior
 import mx.itson.hogarea.ui.navegacion.Rutas
@@ -39,30 +37,43 @@ import mx.itson.hogarea.ui.theme.FondoHogarea
 import mx.itson.hogarea.ui.theme.HogareaTheme
 import java.time.LocalDate
 
-private const val TODOS = "Todos mis hogares"
-
 @Composable
-fun MisTareasScreen(
+fun MisTareasRuta(
     onIrPestana: (String) -> Unit,
     onNotificaciones: () -> Unit,
     onNuevaTarea: () -> Unit,
     onAbrirTarea: (String, LocalDate) -> Unit,
+    viewModel: MisTareasViewModel = viewModel(factory = MisTareasViewModel.Fabrica),
+) {
+    val estado by viewModel.estado.collectAsStateWithLifecycle()
+    MisTareasScreen(
+        estado = estado,
+        onIrPestana = onIrPestana,
+        onNotificaciones = onNotificaciones,
+        onNuevaTarea = onNuevaTarea,
+        onAbrirTarea = onAbrirTarea,
+        onElegirHogar = viewModel::elegirHogar,
+        onCambiarVista = viewModel::verTodoElHogar,
+        onElegirDia = viewModel::elegirDia,
+        onCambiarSemana = viewModel::cambiarSemana,
+    )
+}
+
+@Composable
+fun MisTareasScreen(
+    estado: MisTareasUiState,
+    onIrPestana: (String) -> Unit,
+    onNotificaciones: () -> Unit,
+    onNuevaTarea: () -> Unit,
+    onAbrirTarea: (String, LocalDate) -> Unit,
+    onElegirHogar: (String) -> Unit,
+    onCambiarVista: (Boolean) -> Unit,
+    onElegirDia: (Int) -> Unit,
+    onCambiarSemana: (Int) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
-    val hoy = fechaDeHoy()
-    val yo = Sesion.usuario
-    val hogares = Repositorio.hogares
-    val elegido = hogares.firstOrNull { it.id == FiltroTareas.hogarId }
-    val hogarId = elegido?.id.orEmpty()
-    val todoElHogar = FiltroTareas.todoElHogar
     val semanas = rememberSemanas()
-    var diaDeSemana by rememberSaveable { mutableIntStateOf(hoy.dayOfWeek.value - 1) }
-    val dia = fechaDeSemana(semanas.settledPage, diaDeSemana, hoy)
-
-    val delDia = turnosVisibles(Repositorio.turnosDel(dia), hogarId, todoElHogar, yo)
-    val cuentan = delDia.filter { it.estado != Estado.PAUSADA }
-    val soloLectura = elegido != null && !puedeEditarTareas(elegido)
-    val puedeCrear = if (elegido != null) puedeEditarTareas(elegido) else hogares.any { puedeEditarTareas(it) }
+    LaunchedEffect(semanas.settledPage) { onCambiarSemana(semanaDePagina(semanas.settledPage)) }
 
     Scaffold(
         containerColor = Color.Transparent,
@@ -75,7 +86,7 @@ fun MisTareasScreen(
         },
         bottomBar = { BarraInferior(Rutas.MIS_TAREAS, onIrPestana) },
         floatingActionButton = {
-            if (puedeCrear) {
+            if (estado.puedeCrear) {
                 ExtendedFloatingActionButton(
                     onClick = onNuevaTarea,
                     icon = { Icon(Icons.Filled.Add, contentDescription = null) },
@@ -87,27 +98,23 @@ fun MisTareasScreen(
         },
     ) { padding ->
         ListaTareas(
-            turnos = delDia,
-            yo = yo,
+            turnos = estado.turnos,
+            yo = estado.yo,
             onAbrir = { onAbrirTarea(it.tarea.id, it.fecha) },
             modifier = Modifier.padding(padding).fillMaxSize(),
-            vacio = if (todoElHogar) "No hay tareas para este día." else "No te toca ninguna tarea este día.",
+            vacio = when {
+                estado.cargando -> ""
+                estado.todoElHogar -> "No hay tareas para este día."
+                else -> "No te toca ninguna tarea este día."
+            },
         ) {
             item(key = "hogar") {
-                SelectorHogar(
-                    valor = elegido?.nombre ?: TODOS,
-                    opciones = listOf(TODOS) + hogares.map { it.nombre },
-                    onElegir = { i ->
-                        val hogar = hogares.getOrNull(i - 1)
-                        FiltroTareas.hogarId = hogar?.id.orEmpty()
-                        if (hogar != null) Sesion.hogarActivo = hogar
-                    },
-                )
+                SelectorHogar(hogares = estado.hogares, elegidoId = estado.hogarId, onElegir = onElegirHogar)
             }
             item(key = "vista") {
-                SelectorVista(todoElHogar, onCambiar = { FiltroTareas.todoElHogar = it })
+                SelectorVista(estado.todoElHogar, onCambiar = onCambiarVista)
             }
-            if (soloLectura) {
+            if (estado.soloLectura) {
                 item(key = "lectura") {
                     Card(
                         colors = CardDefaults.cardColors(containerColor = cs.tertiaryContainer, contentColor = cs.onTertiaryContainer),
@@ -125,16 +132,14 @@ fun MisTareasScreen(
             item(key = "semana") {
                 Semana(
                     semanas = semanas,
-                    diaDeSemana = diaDeSemana,
-                    onElegirDia = { diaDeSemana = it },
-                    conTareas = { fecha ->
-                        turnosVisibles(Repositorio.turnosDel(fecha), hogarId, todoElHogar, yo).any { it.estado != Estado.PAUSADA }
-                    },
-                    hoy = hoy,
+                    diaDeSemana = estado.diaDeSemana,
+                    onElegirDia = onElegirDia,
+                    diasConTareas = estado.diasConTareas,
+                    hoy = estado.hoy,
                 )
             }
             item(key = "progreso") {
-                ProgresoDelDia(tituloDia(dia, hoy), cuentan.count { it.estado == Estado.COMPLETADA }, cuentan.size)
+                ProgresoDelDia(tituloDia(estado.dia, estado.hoy), estado.completadas, estado.total)
             }
         }
     }
@@ -143,13 +148,31 @@ fun MisTareasScreen(
 @Preview(showBackground = true, widthDp = 360, heightDp = 800)
 @Composable
 private fun MisTareasPreview() {
+    val hoy = fechaDeHoy()
+    val turnos = turnosDeEjemplo(hoy)
     HogareaTheme(oscuro = false, onCambiarTema = {}) {
         FondoHogarea {
             MisTareasScreen(
+                estado = MisTareasUiState(
+                    cargando = false,
+                    yo = personasDeEjemplo.first(),
+                    hogares = listOf(Hogar(id = "h1", nombre = "Casa Nainari"), Hogar(id = "h2", nombre = "Depa Obregón")),
+                    todoElHogar = true,
+                    hoy = hoy,
+                    turnos = turnos,
+                    completadas = turnos.count { it.estado == Estado.COMPLETADA },
+                    total = turnos.count { it.estado != Estado.PAUSADA },
+                    diasConTareas = setOf(lunesDe(hoy), hoy, lunesDe(hoy).plusDays(5)),
+                    puedeCrear = true,
+                ),
                 onIrPestana = {},
                 onNotificaciones = {},
                 onNuevaTarea = {},
                 onAbrirTarea = { _, _ -> },
+                onElegirHogar = {},
+                onCambiarVista = {},
+                onElegirDia = {},
+                onCambiarSemana = {},
             )
         }
     }

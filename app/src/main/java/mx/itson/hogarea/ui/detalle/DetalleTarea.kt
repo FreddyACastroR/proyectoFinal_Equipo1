@@ -1,61 +1,57 @@
 package mx.itson.hogarea.ui.detalle
 
-import mx.itson.hogarea.dominio.reglas.fechaDeHoy
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import mx.itson.hogarea.datos.Repositorio
-import mx.itson.hogarea.dominio.reglas.fechaParaAbrir
-import mx.itson.hogarea.datos.puedeEditarTareas
-import mx.itson.hogarea.dominio.reglas.tocaEn
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import mx.itson.hogarea.ui.componentes.ConfirmacionConHuella
-import java.time.LocalDate
+
+private enum class Hoja { PAUSAR, ELIMINAR }
 
 @Composable
-fun DetalleTarea(id: String, fecha: LocalDate?, onAtras: () -> Unit, onEditar: () -> Unit) {
-    var hoja by remember { mutableStateOf<String?>(null) }
-    val tarea = Repositorio.tarea(id) ?: return
-    val hogar = Repositorio.hogar(tarea.hogarId)
-    val hoy = fechaDeHoy()
-    val dia = fecha?.takeIf { tocaEn(tarea, it) || Repositorio.completada(id, it) != null } ?: fechaParaAbrir(tarea, hoy)
-    val turno = Repositorio.turno(tarea, dia)
+fun DetalleTareaRuta(
+    onAtras: () -> Unit,
+    onEditar: () -> Unit,
+    viewModel: DetalleTareaViewModel = viewModel(factory = DetalleTareaViewModel.Fabrica),
+) {
+    val estado by viewModel.estado.collectAsStateWithLifecycle()
+    var hoja by remember { mutableStateOf<Hoja?>(null) }
 
     DetalleTareaScreen(
-        turno = turno,
-        puedeEditar = puedeEditarTareas(hogar),
-        puedeCompletar = Repositorio.puedeCompletar(turno, hoy),
+        estado = estado,
         onAtras = onAtras,
         onEditar = onEditar,
-        onPausar = { hoja = "pausar" },
-        onReanudar = { Repositorio.reanudar(tarea) },
-        onEliminar = { hoja = "eliminar" },
-        onCompletar = {
-            Repositorio.completar(tarea, dia)
-            onAtras()
-        },
-        hoy = hoy,
+        onPausar = { hoja = Hoja.PAUSAR },
+        onReanudar = viewModel::reanudar,
+        onEliminar = { hoja = Hoja.ELIMINAR },
+        onCompletar = { viewModel.completar(onAtras) },
+        onDesmarcar = viewModel::desmarcar,
+        onMensajeVisto = viewModel::mensajeVisto,
     )
 
+    val tarea = estado.turno?.tarea ?: return
     when (hoja) {
-        "pausar" -> HojaPausar(
+        Hoja.PAUSAR -> HojaPausar(
             tarea = tarea,
             onCancelar = { hoja = null },
             onPausar = { desde, hasta ->
-                Repositorio.pausar(tarea, desde, hasta)
                 hoja = null
+                viewModel.pausar(desde, hasta)
             },
+            hoy = estado.hoy,
         )
-        "eliminar" -> ConfirmacionConHuella(
+        Hoja.ELIMINAR -> ConfirmacionConHuella(
             titulo = "Eliminar “${tarea.nombre}”",
             texto = "Se eliminará para todos los miembros del hogar.",
             onCancelar = { hoja = null },
             onConfirmar = {
                 hoja = null
-                onAtras()
-                Repositorio.eliminarTarea(id)
+                viewModel.eliminar(onAtras)
             },
         )
+        null -> Unit
     }
 }
