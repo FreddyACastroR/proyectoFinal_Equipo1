@@ -5,65 +5,56 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
-import mx.itson.hogarea.datos.Repositorio
-import mx.itson.hogarea.datos.Sesion
-import mx.itson.hogarea.datos.esAdmin
 import mx.itson.hogarea.ui.navegacion.Rutas
 import mx.itson.hogarea.ui.navegacion.irAPestana
 
+private const val ARGUMENTO_TAREA = "tarea"
+
 fun NavGraphBuilder.configuracion(nav: NavController) {
     composable(Rutas.CONFIG_HOGAR) {
-        if (esAdmin(Sesion.hogarActivo)) {
-            ConfiguracionHogarScreen(
-                onIrPestana = nav::irAPestana,
-                onMiembros = { nav.navigate(Rutas.MIEMBROS) },
-                onMiembro = { persona -> nav.navigate(Rutas.miembro(persona.id)) },
-                onHabitaciones = { nav.navigate(Rutas.HABITACIONES) },
-            )
-        } else {
-            HogarMiembroScreen(
-                onIrPestana = nav::irAPestana,
-                onSalir = {
-                    if (Repositorio.hogares.size <= 1) {
-                        nav.navigate(Rutas.BIENVENIDA) { popUpTo(nav.graph.id) { inclusive = true } }
-                    } else {
-                        nav.irAPestana(Rutas.MIS_TAREAS)
-                    }
-                },
-            )
-        }
+        ConfiguracionHogarRuta(
+            onIrPestana = nav::irAPestana,
+            onMiembros = { nav.navigate(Rutas.MIEMBROS) },
+            onMiembro = { id -> nav.navigate(Rutas.miembro(id)) },
+            onHabitaciones = { nav.navigate(Rutas.HABITACIONES) },
+            onSalir = { quedaOtroHogar ->
+                if (quedaOtroHogar) {
+                    nav.irAPestana(Rutas.MIS_TAREAS)
+                } else {
+                    nav.navigate(Rutas.BIENVENIDA) { popUpTo(nav.graph.id) { inclusive = true } }
+                }
+            },
+        )
     }
     composable(Rutas.HABITACIONES) {
-        HabitacionesScreen(
+        HabitacionesRuta(
             onAtras = { nav.popBackStack() },
-            onEditar = { id, agregarTarea -> nav.navigate(Rutas.editarHabitacion(id) + "?tarea=$agregarTarea") },
+            onEditar = { id, agregarTarea -> nav.navigate(Rutas.editarHabitacion(id) + "?$ARGUMENTO_TAREA=$agregarTarea") },
             onAgregar = { nav.navigate(Rutas.AGREGAR_HABITACION) },
         )
     }
     composable(Rutas.MIEMBROS) {
-        MiembrosScreen(
+        MiembrosRuta(
             onAtras = { nav.popBackStack() },
-            onMiembro = { persona -> nav.navigate(Rutas.miembro(persona.id)) },
+            onMiembro = { id -> nav.navigate(Rutas.miembro(id)) },
         )
     }
-    composable(Rutas.MIEMBRO, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entrada ->
-        val persona = Repositorio.usuario(entrada.arguments?.getString("id").orEmpty()) ?: return@composable
-        MiembroScreen(persona = persona, onAtras = { nav.popBackStack() })
+    composable(Rutas.MIEMBRO, arguments = listOf(navArgument(ARGUMENTO_ID) { type = NavType.StringType })) {
+        MiembroRuta(onAtras = { nav.popBackStack() })
     }
     composable(
-        Rutas.EDITAR_HABITACION + "?tarea={tarea}",
+        Rutas.EDITAR_HABITACION + "?$ARGUMENTO_TAREA={$ARGUMENTO_TAREA}",
         arguments = listOf(
-            navArgument("id") { type = NavType.StringType },
-            navArgument("tarea") { type = NavType.BoolType; defaultValue = false },
+            navArgument(ARGUMENTO_ID) { type = NavType.StringType },
+            navArgument(ARGUMENTO_TAREA) { type = NavType.BoolType; defaultValue = false },
         ),
     ) { entrada ->
-        HabitacionFormScreen(
-            id = entrada.arguments?.getString("id"),
-            agregarTarea = entrada.arguments?.getBoolean("tarea") ?: false,
+        HabitacionFormRuta(
+            agregarTarea = entrada.arguments?.getBoolean(ARGUMENTO_TAREA) ?: false,
             onAtras = { nav.popBackStack() },
         )
     }
     composable(Rutas.AGREGAR_HABITACION) {
-        HabitacionFormScreen(id = null, agregarTarea = false, onAtras = { nav.popBackStack() })
+        HabitacionFormRuta(agregarTarea = false, onAtras = { nav.popBackStack() })
     }
 }

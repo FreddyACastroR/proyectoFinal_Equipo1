@@ -1,6 +1,5 @@
 package mx.itson.hogarea.ui.inicio
 
-import mx.itson.hogarea.datos.Repositorio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -13,20 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import mx.itson.hogarea.ui.theme.HogareaTheme
-
-object FiltroTareas {
-    var hogarId: String
-        get() = Repositorio.filtroHogarId
-        set(value) = Repositorio.contenedor.vistaTareas.elegirHogar(value)
-
-    var todoElHogar: Boolean
-        get() = Repositorio.filtroTodoElHogar
-        set(value) = Repositorio.contenedor.vistaTareas.verTodoElHogar(value)
-
-    fun verHogar(id: String) = Repositorio.contenedor.vistaTareas.verHogar(id)
-
-    fun reiniciar() = Repositorio.contenedor.vistaTareas.reiniciar()
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

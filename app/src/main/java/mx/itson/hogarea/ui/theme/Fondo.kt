@@ -12,7 +12,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 
-// El fondo de todas las pantallas
 @Composable
 fun FondoHogarea(content: @Composable () -> Unit) {
     val oscuro = LocalTema.current.oscuro
