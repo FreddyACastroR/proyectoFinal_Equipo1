@@ -17,20 +17,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import mx.itson.hogarea.datos.Repositorio
-import mx.itson.hogarea.ui.componentes.iconosHabitacion
-import mx.itson.hogarea.ui.theme.LocalTema
-import mx.itson.hogarea.ui.theme.coloresEtiqueta
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Bathtub
-import androidx.compose.material.icons.filled.Bed
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Grass
-import androidx.compose.material.icons.filled.Kitchen
 import androidx.compose.material.icons.filled.MeetingRoom
-import androidx.compose.material.icons.filled.Weekend
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -38,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -53,19 +45,52 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import mx.itson.hogarea.dominio.modelo.Habitacion
 import mx.itson.hogarea.ui.componentes.BarraSuperior
 import mx.itson.hogarea.ui.componentes.ConfirmacionConHuella
+import mx.itson.hogarea.ui.componentes.iconosHabitacion
+import mx.itson.hogarea.ui.componentes.rememberMensajes
 import mx.itson.hogarea.ui.theme.FondoHogarea
 import mx.itson.hogarea.ui.theme.HogareaTheme
+import mx.itson.hogarea.ui.theme.LocalTema
+import mx.itson.hogarea.ui.theme.coloresEtiqueta
 
 @Composable
-fun HabitacionesScreen(onAtras: () -> Unit, onEditar: (id: String, agregarTarea: Boolean) -> Unit, onAgregar: () -> Unit) {
+fun HabitacionesRuta(
+    onAtras: () -> Unit,
+    onEditar: (id: String, agregarTarea: Boolean) -> Unit,
+    onAgregar: () -> Unit,
+    viewModel: HabitacionesViewModel = viewModel(factory = HabitacionesViewModel.Fabrica),
+) {
+    val estado by viewModel.estado.collectAsStateWithLifecycle()
+    HabitacionesScreen(
+        estado = estado,
+        onAtras = onAtras,
+        onEditar = onEditar,
+        onAgregar = onAgregar,
+        onEliminar = viewModel::eliminar,
+        onMensajeVisto = viewModel::mensajeVisto,
+    )
+}
+
+@Composable
+fun HabitacionesScreen(
+    estado: HabitacionesUiState,
+    onAtras: () -> Unit,
+    onEditar: (id: String, agregarTarea: Boolean) -> Unit,
+    onAgregar: () -> Unit,
+    onEliminar: (id: String) -> Unit,
+    onMensajeVisto: () -> Unit,
+) {
     val cs = MaterialTheme.colorScheme
+    val mensajes = rememberMensajes(estado.mensaje, onMensajeVisto)
     var aEliminar by remember { mutableStateOf<Habitacion?>(null) }
     Scaffold(
         containerColor = Color.Transparent,
         topBar = { BarraSuperior("Habitaciones", onAtras = onAtras) },
+        snackbarHost = { SnackbarHost(mensajes) },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = onAgregar,
@@ -88,9 +113,10 @@ fun HabitacionesScreen(onAtras: () -> Unit, onEditar: (id: String, agregarTarea:
                     color = cs.onSurfaceVariant,
                 )
             }
-            items(Repositorio.habitaciones, key = { it.id }) { habitacion ->
+            items(estado.habitaciones, key = { it.id }) { habitacion ->
                 TarjetaHabitacion(
                     habitacion,
+                    eliminable = !estado.guardando,
                     onEditar = { onEditar(habitacion.id, false) },
                     onAgregarTarea = { onEditar(habitacion.id, true) },
                     onEliminar = { aEliminar = habitacion },
@@ -102,11 +128,15 @@ fun HabitacionesScreen(onAtras: () -> Unit, onEditar: (id: String, agregarTarea:
     aEliminar?.let { h ->
         ConfirmacionConHuella(
             titulo = "Eliminar “${h.nombre}”",
-            texto = "También se eliminarán sus ${h.predeterminadas.size} tareas predeterminadas.",
+            texto = when (h.predeterminadas.size) {
+                0 -> "No tiene tareas predeterminadas."
+                1 -> "También se eliminará su tarea predeterminada."
+                else -> "También se eliminarán sus ${h.predeterminadas.size} tareas predeterminadas."
+            },
             onCancelar = { aEliminar = null },
             onConfirmar = {
-                Repositorio.eliminarHabitacion(h.id)
                 aEliminar = null
+                onEliminar(h.id)
             },
         )
     }
@@ -116,12 +146,13 @@ fun HabitacionesScreen(onAtras: () -> Unit, onEditar: (id: String, agregarTarea:
 @Composable
 private fun TarjetaHabitacion(
     habitacion: Habitacion,
+    eliminable: Boolean,
     onEditar: () -> Unit,
     onAgregarTarea: () -> Unit,
     onEliminar: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
-    val etiqueta = coloresEtiqueta[habitacion.color]
+    val etiqueta = coloresEtiqueta.getOrElse(habitacion.color) { coloresEtiqueta.first() }
     val oscuro = LocalTema.current.oscuro
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerLow)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -131,7 +162,7 @@ private fun TarjetaHabitacion(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        iconosHabitacion[habitacion.icono],
+                        iconosHabitacion.getOrElse(habitacion.icono) { Icons.Filled.MeetingRoom },
                         contentDescription = null,
                         tint = if (oscuro) etiqueta.enOscuro else etiqueta.enClaro,
                     )
@@ -140,7 +171,7 @@ private fun TarjetaHabitacion(
                 Column(Modifier.weight(1f)) {
                     Text(habitacion.nombre, style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "${habitacion.predeterminadas.size} tareas",
+                        if (habitacion.predeterminadas.size == 1) "1 tarea" else "${habitacion.predeterminadas.size} tareas",
                         style = MaterialTheme.typography.bodyMedium,
                         color = cs.onSurfaceVariant,
                     )
@@ -148,8 +179,12 @@ private fun TarjetaHabitacion(
                 IconButton(onClick = onEditar) {
                     Icon(Icons.Filled.Edit, contentDescription = "Editar ${habitacion.nombre}")
                 }
-                IconButton(onClick = onEliminar) {
-                    Icon(Icons.Filled.Delete, contentDescription = "Eliminar ${habitacion.nombre}", tint = cs.error)
+                IconButton(onClick = onEliminar, enabled = eliminable) {
+                    Icon(
+                        Icons.Filled.Delete,
+                        contentDescription = "Eliminar ${habitacion.nombre}",
+                        tint = if (eliminable) cs.error else cs.onSurfaceVariant,
+                    )
                 }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -164,20 +199,25 @@ private fun TarjetaHabitacion(
         }
     }
 }
-
-internal fun iconoDe(habitacion: String): ImageVector = when (habitacion) {
-    "Cocina" -> Icons.Filled.Kitchen
-    "Sala" -> Icons.Filled.Weekend
-    "Baño" -> Icons.Filled.Bathtub
-    "Recámara principal" -> Icons.Filled.Bed
-    "Patio" -> Icons.Filled.Grass
-    else -> Icons.Filled.MeetingRoom
-}
-
 @Preview(showBackground = true, widthDp = 360, heightDp = 800)
 @Composable
 private fun HabitacionesPreview() {
     HogareaTheme(oscuro = false, onCambiarTema = {}) {
-        FondoHogarea { HabitacionesScreen(onAtras = {}, onEditar = { _, _ -> }, onAgregar = {}) }
+        FondoHogarea {
+            HabitacionesScreen(
+                estado = HabitacionesUiState(
+                    habitaciones = listOf(
+                        Habitacion("Cocina", listOf("Lavar los trastes", "Limpiar la estufa"), icono = 0, color = 0, id = "cocina"),
+                        Habitacion("Sala", listOf("Barrer la sala"), icono = 1, color = 1, id = "sala"),
+                        Habitacion("Patio", icono = 4, color = 2, id = "patio"),
+                    ),
+                ),
+                onAtras = {},
+                onEditar = { _, _ -> },
+                onAgregar = {},
+                onEliminar = {},
+                onMensajeVisto = {},
+            )
+        }
     }
 }

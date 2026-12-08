@@ -2,7 +2,6 @@ package mx.itson.hogarea.ui.configuracion
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,24 +11,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Group
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MeetingRoom
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -44,37 +38,83 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import mx.itson.hogarea.dominio.modelo.Hogar
+import mx.itson.hogarea.dominio.modelo.Miembro
+import mx.itson.hogarea.dominio.modelo.Permiso
 import mx.itson.hogarea.dominio.modelo.Persona
-import mx.itson.hogarea.datos.Repositorio
-import mx.itson.hogarea.datos.Sesion
-import mx.itson.hogarea.ui.componentes.iconosHogar
-import mx.itson.hogarea.datos.textoVence
-import mx.itson.hogarea.ui.componentes.Avatar
 import mx.itson.hogarea.ui.componentes.BarraInferior
 import mx.itson.hogarea.ui.componentes.BarraSuperior
+import mx.itson.hogarea.ui.componentes.rememberMensajes
 import mx.itson.hogarea.ui.navegacion.Rutas
 import mx.itson.hogarea.ui.theme.FondoHogarea
 import mx.itson.hogarea.ui.theme.HogareaTheme
 
 @Composable
-fun ConfiguracionHogarScreen(
+fun ConfiguracionHogarRuta(
     onIrPestana: (String) -> Unit,
     onMiembros: () -> Unit,
-    onMiembro: (Persona) -> Unit,
+    onMiembro: (String) -> Unit,
     onHabitaciones: () -> Unit,
+    onSalir: (quedaOtroHogar: Boolean) -> Unit,
+    viewModel: ConfiguracionHogarViewModel = viewModel(factory = ConfiguracionHogarViewModel.Fabrica),
 ) {
-    val hogar = Sesion.hogarActivo
+    val estado by viewModel.estado.collectAsStateWithLifecycle()
+    when {
+        estado.hogar == null -> Scaffold(
+            containerColor = Color.Transparent,
+            topBar = { BarraSuperior("") },
+            bottomBar = { BarraInferior(Rutas.CONFIG_HOGAR, onIrPestana) },
+        ) {}
+        estado.puedeConfigurar -> ConfiguracionHogarScreen(
+            estado = estado,
+            onIrPestana = onIrPestana,
+            onElegirHogar = viewModel::elegirHogar,
+            onMiembros = onMiembros,
+            onMiembro = onMiembro,
+            onHabitaciones = onHabitaciones,
+            onCambiarNombre = viewModel::cambiarNombre,
+            onCambiarEdicion = viewModel::cambiarEdicion,
+            onCambiarRecordatorios = viewModel::cambiarRecordatorios,
+            onSalir = { viewModel.salir(onSalir) },
+            onMensajeVisto = viewModel::mensajeVisto,
+        )
+        else -> HogarMiembroScreen(
+            estado = estado,
+            onIrPestana = onIrPestana,
+            onElegirHogar = viewModel::elegirHogar,
+            onMiembro = onMiembro,
+            onSalir = { viewModel.salir(onSalir) },
+            onMensajeVisto = viewModel::mensajeVisto,
+        )
+    }
+}
+
+@Composable
+fun ConfiguracionHogarScreen(
+    estado: ConfiguracionHogarUiState,
+    onIrPestana: (String) -> Unit,
+    onElegirHogar: (String) -> Unit,
+    onMiembros: () -> Unit,
+    onMiembro: (String) -> Unit,
+    onHabitaciones: () -> Unit,
+    onCambiarNombre: (String) -> Unit,
+    onCambiarEdicion: (Boolean) -> Unit,
+    onCambiarRecordatorios: (Boolean) -> Unit,
+    onSalir: () -> Unit,
+    onMensajeVisto: () -> Unit,
+) {
+    val hogar = estado.hogar ?: return
     val cs = MaterialTheme.colorScheme
-    var menuAbierto by remember { mutableStateOf(false) }
-    val miembrosEditan = hogar.miembrosPuedenEditar
+    val mensajes = rememberMensajes(estado.mensaje, onMensajeVisto)
     var mostrarDialogo by remember { mutableStateOf(false) }
-    val nombreHogar = hogar.nombre
-    val totalPredeterminadas = Repositorio.habitaciones.sumOf { it.predeterminadas.size }
 
     Scaffold(
         containerColor = Color.Transparent,
         topBar = { BarraSuperior("Configuración del hogar") },
         bottomBar = { BarraInferior(Rutas.CONFIG_HOGAR, onIrPestana) },
+        snackbarHost = { SnackbarHost(mensajes) },
     ) { padding ->
         Column(
             Modifier
@@ -82,51 +122,18 @@ fun ConfiguracionHogarScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState()),
         ) {
-            Row(
-                Modifier.padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text("Hogar:", style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
-                Box {
-                    AssistChip(
-                        onClick = { menuAbierto = true },
-                        label = { Text(hogar.nombre) },
-                        leadingIcon = {
-                            Icon(iconosHogar[hogar.icono], contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize))
-                        },
-                        trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
-                        colors = AssistChipDefaults.assistChipColors(containerColor = cs.secondaryContainer),
-                        border = null,
-                    )
-                    DropdownMenu(expanded = menuAbierto, onDismissRequest = { menuAbierto = false }) {
-                        Repositorio.hogares.forEach { h ->
-                            DropdownMenuItem(
-                                text = { Text(h.nombre) },
-                                onClick = {
-                                    menuAbierto = false
-                                    Sesion.hogarActivo = h
-                                },
-                            )
-                        }
-                    }
-                }
-            }
+            SelectorDeHogar(hogar, estado.hogares, onElegirHogar, Modifier.padding(horizontal = 16.dp))
 
             Seccion("General")
-            Fila(Icons.Filled.Edit, "Nombre del hogar", nombreHogar) { mostrarDialogo = true }
-            Fila(Icons.Filled.Key, "Código de invitación", "${hogar.codigo} · ${textoVence(hogar).lowercase()}", onMiembros)
+            Fila(Icons.Filled.Edit, "Nombre del hogar", hogar.nombre) { mostrarDialogo = true }
+            Fila(Icons.Filled.Key, "Código de invitación", "${hogar.codigo} · ${estado.textoVence.lowercase()}", onMiembros)
 
             Seccion("Habitantes (${hogar.miembros.size})")
-            hogar.personas.forEach { persona ->
-                val rol = Repositorio.rolDe(hogar, persona)
-                ListItem(
-                    headlineContent = { Text(if (persona == Sesion.usuario) "${persona.nombre} (tú)" else persona.nombre) },
-                    supportingContent = { Text(if (persona == hogar.creador) "$rol · Administra el hogar" else "$rol · Miembro") },
-                    leadingContent = { Avatar(persona, tamano = 40.dp) },
-                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    modifier = Modifier.clickable { onMiembro(persona) },
+            hogar.miembros.forEach { miembro ->
+                FilaMiembro(
+                    miembro = miembro,
+                    soyYo = miembro.persona.id == estado.miUid,
+                    modifier = Modifier.clickable { onMiembro(miembro.persona.id) },
                 )
             }
             Fila(Icons.Filled.Group, "Invitar con el código", "Ver y compartir el código de invitación", onMiembros)
@@ -135,7 +142,7 @@ fun ConfiguracionHogarScreen(
             Fila(
                 Icons.Filled.MeetingRoom,
                 "Habitaciones y tareas",
-                "${Repositorio.habitaciones.size} habitaciones · $totalPredeterminadas predeterminadas",
+                "${estado.habitaciones} habitaciones · ${estado.predeterminadas} predeterminadas",
                 onHabitaciones,
             )
 
@@ -143,15 +150,26 @@ fun ConfiguracionHogarScreen(
             FilaInterruptor(
                 Icons.Filled.Edit,
                 "Los miembros pueden editar",
-                if (miembrosEditan) "Ahora: pueden ver y editar" else "Ahora: solo pueden ver",
-                miembrosEditan,
-            ) { Repositorio.guardarHogar(hogar.copy(miembrosPuedenEditar = it)) }
+                if (hogar.miembrosPuedenEditar) {
+                    "Los miembros pueden crear y editar tareas. Pausar y eliminar es solo de administradores."
+                } else {
+                    "Los miembros solo ven las tareas y completan las suyas. Crear, editar, pausar y eliminar es solo de administradores."
+                },
+                hogar.miembrosPuedenEditar,
+                !estado.guardando,
+                onCambiarEdicion,
+            )
             FilaInterruptor(
                 Icons.Filled.Notifications,
                 "Recordatorios para todos",
                 if (hogar.recordatorios) "Los miembros reciben avisos de este hogar" else "Este hogar no envía avisos",
                 hogar.recordatorios,
-            ) { Repositorio.guardarHogar(hogar.copy(recordatorios = it)) }
+                !estado.guardando,
+                onCambiarRecordatorios,
+            )
+
+            Seccion("Salir")
+            SalirDelHogar(hogar.nombre, estado.puedeSalir, estado.guardando, onSalir, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
 
             Row(
                 Modifier.padding(16.dp),
@@ -160,7 +178,7 @@ fun ConfiguracionHogarScreen(
             ) {
                 Icon(Icons.Filled.Lock, contentDescription = null, modifier = Modifier.size(16.dp), tint = cs.onSurfaceVariant)
                 Text(
-                    "Solo tú, que administras este hogar, puedes ver esta pantalla.",
+                    "Solo los administradores del hogar pueden ver esta pantalla.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = cs.onSurfaceVariant,
                 )
@@ -170,11 +188,11 @@ fun ConfiguracionHogarScreen(
 
     if (mostrarDialogo) {
         DialogoNombreHogar(
-            nombreActual = nombreHogar,
+            nombreActual = hogar.nombre,
             onCancelar = { mostrarDialogo = false },
             onGuardar = { nuevo ->
-                Repositorio.guardarHogar(hogar.copy(nombre = nuevo))
                 mostrarDialogo = false
+                onCambiarNombre(nuevo)
             },
         )
     }
@@ -208,6 +226,7 @@ private fun FilaInterruptor(
     titulo: String,
     detalle: String,
     encendido: Boolean,
+    habilitado: Boolean,
     onCambio: (Boolean) -> Unit,
 ) {
     ListItem(
@@ -218,6 +237,7 @@ private fun FilaInterruptor(
             Switch(
                 checked = encendido,
                 onCheckedChange = onCambio,
+                enabled = habilitado,
                 thumbContent = if (encendido) {
                     { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(SwitchDefaults.IconSize)) }
                 } else {
@@ -229,12 +249,45 @@ private fun FilaInterruptor(
     )
 }
 
+internal fun hogarDeEjemplo(): Hogar = Hogar(
+    id = "nainari",
+    nombre = "Casa Nainari",
+    creadorId = "angel",
+    miembros = listOf(
+        Miembro(Persona("angel", "Ángel Castro", "angel@correo.com"), Permiso.ADMIN, "Papá"),
+        Miembro(Persona("ruben", "Rubén Soto", "ruben@correo.com"), Permiso.MIEMBRO, "Hijo o hija"),
+        Miembro(Persona("andre", "Andre Luna", "andre@correo.com")),
+    ),
+    codigo = "CASA-7K2M",
+    miembrosPuedenEditar = true,
+)
+
 @Preview(showBackground = true, widthDp = 360, heightDp = 800)
 @Composable
 private fun ConfiguracionHogarPreview() {
     HogareaTheme(oscuro = false, onCambiarTema = {}) {
         FondoHogarea {
-            ConfiguracionHogarScreen(onIrPestana = {}, onMiembros = {}, onMiembro = {}, onHabitaciones = {})
+            ConfiguracionHogarScreen(
+                estado = ConfiguracionHogarUiState(
+                    hogar = hogarDeEjemplo(),
+                    miUid = "angel",
+                    hogares = listOf(hogarDeEjemplo()),
+                    puedeConfigurar = true,
+                    textoVence = "Vence el 14 de diciembre",
+                    habitaciones = 5,
+                    predeterminadas = 18,
+                ),
+                onIrPestana = {},
+                onElegirHogar = {},
+                onMiembros = {},
+                onMiembro = {},
+                onHabitaciones = {},
+                onCambiarNombre = {},
+                onCambiarEdicion = {},
+                onCambiarRecordatorios = {},
+                onSalir = {},
+                onMensajeVisto = {},
+            )
         }
     }
 }

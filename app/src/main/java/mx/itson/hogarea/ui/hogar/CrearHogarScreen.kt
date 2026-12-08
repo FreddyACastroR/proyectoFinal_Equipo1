@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -28,69 +29,76 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.AlertDialog
-import androidx.compose.runtime.mutableIntStateOf
-import kotlinx.coroutines.launch
-import mx.itson.hogarea.datos.Repositorio
-import mx.itson.hogarea.ui.componentes.iconosHogar
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import mx.itson.hogarea.ui.componentes.BarraSuperior
 import mx.itson.hogarea.ui.componentes.SelectorIconoColor
+import mx.itson.hogarea.ui.componentes.iconosHogar
+import mx.itson.hogarea.ui.componentes.rememberMensajes
 import mx.itson.hogarea.ui.theme.FondoHogarea
 import mx.itson.hogarea.ui.theme.HogareaTheme
 
+@Composable
+fun CrearHogarRuta(onAtras: () -> Unit, onCreado: () -> Unit, viewModel: CrearHogarViewModel) {
+    val estado by viewModel.estado.collectAsStateWithLifecycle()
+    CrearHogarScreen(
+        estado = estado,
+        onAtras = onAtras,
+        onNombre = viewModel::cambiarNombre,
+        onIcono = viewModel::cambiarIcono,
+        onColor = viewModel::cambiarColor,
+        onAlternarHabitacion = viewModel::alternarHabitacion,
+        onAgregarHabitacion = viewModel::agregarHabitacion,
+        onCambiarEdicion = viewModel::cambiarEdicion,
+        onCrear = { viewModel.crear(onCreado) },
+        onMensajeVisto = viewModel::mensajeVisto,
+    )
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun CrearHogarScreen(onAtras: () -> Unit, onCrear: () -> Unit) {
+fun CrearHogarScreen(
+    estado: CrearHogarUiState,
+    onAtras: () -> Unit,
+    onNombre: (String) -> Unit,
+    onIcono: (Int) -> Unit,
+    onColor: (Int) -> Unit,
+    onAlternarHabitacion: (String) -> Unit,
+    onAgregarHabitacion: (String) -> Unit,
+    onCambiarEdicion: (Boolean) -> Unit,
+    onCrear: () -> Unit,
+    onMensajeVisto: () -> Unit,
+) {
     val cs = MaterialTheme.colorScheme
-    var nombre by rememberSaveable { mutableStateOf("") }
-    var icono by rememberSaveable { mutableIntStateOf(0) }
-    var color by rememberSaveable { mutableIntStateOf(0) }
-    val todas = remember {
-        mutableStateListOf("Cocina", "Sala", "Baño", "Recámara principal", "Patio", "Lavandería", "Cochera")
-    }
-    val elegidas = remember { mutableStateListOf("Cocina", "Sala", "Baño", "Recámara principal", "Patio") }
-    var puedenEditar by rememberSaveable { mutableStateOf(true) }
+    val mensajes = rememberMensajes(estado.mensaje, onMensajeVisto)
     var otra by remember { mutableStateOf<String?>(null) }
-    val alcance = rememberCoroutineScope()
-    var guardando by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = Color.Transparent,
         topBar = { BarraSuperior("Crear hogar", onAtras = onAtras) },
+        snackbarHost = { SnackbarHost(mensajes) },
         bottomBar = {
             Button(
-                onClick = {
-                    guardando = true
-                    alcance.launch {
-                        if (Repositorio.crearHogar(nombre.trim(), puedenEditar, icono, color, elegidas.toList())) {
-                            onCrear()
-                        } else {
-                            guardando = false
-                        }
-                    }
-                },
-                enabled = !guardando && nombre.isNotBlank() && Repositorio.hogares.none { it.nombre == nombre.trim() },
+                onClick = onCrear,
+                enabled = estado.puedeCrear,
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
                     .padding(16.dp)
                     .height(48.dp),
-            ) { Text("Crear hogar") }
+            ) { Text(if (estado.creando) "Creando…" else "Crear hogar") }
         },
     ) { padding ->
         Column(
@@ -102,14 +110,25 @@ fun CrearHogarScreen(onAtras: () -> Unit, onCrear: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             OutlinedTextField(
-                value = nombre,
-                onValueChange = { nombre = it },
+                value = estado.nombre,
+                onValueChange = onNombre,
                 label = { Text("Nombre del hogar") },
-                leadingIcon = { Icon(iconosHogar[icono], contentDescription = null) },
+                leadingIcon = { Icon(iconosHogar.getOrElse(estado.icono) { Icons.Filled.Home }, contentDescription = null) },
+                isError = estado.nombreRepetido,
+                supportingText = if (estado.nombreRepetido) {
+                    { Text("Ya tienes un hogar con ese nombre.") }
+                } else {
+                    null
+                },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
-            SelectorIconoColor(iconosHogar, icono, { icono = it }, color, { color = it })
+            Text(
+                "Serás su administrador. Tu parentesco lo eliges después, en la pestaña Hogar.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = cs.onSurfaceVariant,
+            )
+            SelectorIconoColor(iconosHogar, estado.icono, onIcono, estado.color, onColor)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Habitaciones", style = MaterialTheme.typography.titleSmall, color = cs.primary)
                 Text(
@@ -119,11 +138,11 @@ fun CrearHogarScreen(onAtras: () -> Unit, onCrear: () -> Unit) {
                 )
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                todas.forEach { habitacion ->
-                    val marcada = habitacion in elegidas
+                estado.habitaciones.forEach { habitacion ->
+                    val marcada = habitacion in estado.elegidas
                     FilterChip(
                         selected = marcada,
-                        onClick = { if (marcada) elegidas.remove(habitacion) else elegidas.add(habitacion) },
+                        onClick = { onAlternarHabitacion(habitacion) },
                         label = { Text(habitacion) },
                         leadingIcon = if (marcada) {
                             { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
@@ -138,11 +157,17 @@ fun CrearHogarScreen(onAtras: () -> Unit, onCrear: () -> Unit) {
                 }
             }
             Text("Permisos de los miembros", style = MaterialTheme.typography.titleSmall, color = cs.primary)
-            OpcionPermiso("Solo pueden ver las tareas", "Únicamente tú creas, editas y eliminas tareas.", !puedenEditar) {
-                puedenEditar = false
-            }
-            OpcionPermiso("Pueden ver y editar", "Los miembros también pueden crear y editar tareas.", puedenEditar) {
-                puedenEditar = true
+            OpcionPermiso(
+                "Solo pueden ver las tareas",
+                "Solo los administradores crean, editan, pausan y eliminan tareas.",
+                !estado.puedenEditar,
+            ) { onCambiarEdicion(false) }
+            OpcionPermiso(
+                "Pueden ver y editar",
+                "Los miembros también pueden crear y editar tareas. Pausar y eliminar es solo de administradores.",
+                estado.puedenEditar,
+            ) {
+                onCambiarEdicion(true)
             }
             Text(
                 "Puedes cambiar esto cuando quieras en Configuración del hogar.",
@@ -168,11 +193,10 @@ fun CrearHogarScreen(onAtras: () -> Unit, onCrear: () -> Unit) {
             confirmButton = {
                 TextButton(
                     onClick = {
-                        todas.add(nueva)
-                        elegidas.add(nueva)
+                        onAgregarHabitacion(nueva)
                         otra = null
                     },
-                    enabled = nueva.isNotEmpty() && nueva !in todas,
+                    enabled = nueva.isNotEmpty() && nueva !in estado.habitaciones,
                 ) { Text("Agregar") }
             },
             dismissButton = { TextButton(onClick = { otra = null }) { Text("Cancelar") } },
@@ -205,6 +229,19 @@ private fun OpcionPermiso(titulo: String, texto: String, seleccionada: Boolean, 
 @Composable
 private fun CrearHogarPreview() {
     HogareaTheme(oscuro = false, onCambiarTema = {}) {
-        FondoHogarea { CrearHogarScreen(onAtras = {}, onCrear = {}) }
+        FondoHogarea {
+            CrearHogarScreen(
+                estado = CrearHogarUiState(nombre = "Casa Nainari"),
+                onAtras = {},
+                onNombre = {},
+                onIcono = {},
+                onColor = {},
+                onAlternarHabitacion = {},
+                onAgregarHabitacion = {},
+                onCambiarEdicion = {},
+                onCrear = {},
+                onMensajeVisto = {},
+            )
+        }
     }
 }

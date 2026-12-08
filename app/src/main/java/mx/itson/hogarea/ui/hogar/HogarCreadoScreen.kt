@@ -28,19 +28,20 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import mx.itson.hogarea.datos.Sesion
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import mx.itson.hogarea.dominio.modelo.Hogar
 import mx.itson.hogarea.ui.componentes.compartirCodigo
 import mx.itson.hogarea.ui.componentes.copiarCodigo
 import mx.itson.hogarea.ui.theme.EnExitoContenedor
@@ -51,12 +52,19 @@ import mx.itson.hogarea.ui.theme.HogareaTheme
 import mx.itson.hogarea.ui.theme.LocalTema
 
 @Composable
-fun HogarCreadoScreen(onIrATareas: () -> Unit) {
+fun HogarCreadoRuta(onIrATareas: () -> Unit, viewModel: CrearHogarViewModel) {
+    val estado by viewModel.estado.collectAsStateWithLifecycle()
+    HogarCreadoScreen(estado = estado, onIrATareas = onIrATareas)
+}
+
+@Composable
+fun HogarCreadoScreen(estado: CrearHogarUiState, onIrATareas: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val oscuro = LocalTema.current.oscuro
-    val hogar = Sesion.hogarActivo
+    val nombre = estado.hogarCreado?.nombre ?: estado.nombre.trim()
+    val codigo = estado.hogarCreado?.codigo.orEmpty()
     val contexto = LocalContext.current
-    var copiado by remember { mutableStateOf(false) }
+    var copiado by remember(codigo) { mutableStateOf(false) }
 
     BackHandler(onBack = onIrATareas)
 
@@ -98,7 +106,7 @@ fun HogarCreadoScreen(onIrATareas: () -> Unit) {
             }
             Text("¡Listo! Tu hogar está creado", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
             Text(
-                "Comparte este código para que los demás se unan a ${hogar.nombre}.",
+                "Eres el administrador de $nombre. Comparte este código para que los demás se unan.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = cs.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -110,12 +118,15 @@ fun HogarCreadoScreen(onIrATareas: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text("Código de invitación", style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant)
-                    Text(hogar.codigo, style = MaterialTheme.typography.displaySmall, color = cs.primary)
+                    Text(codigo.ifEmpty { "…" }, style = MaterialTheme.typography.displaySmall, color = cs.primary)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        FilledTonalButton(onClick = {
-                            copiarCodigo(contexto, hogar.codigo)
-                            copiado = true
-                        }) {
+                        FilledTonalButton(
+                            onClick = {
+                                copiarCodigo(contexto, codigo)
+                                copiado = true
+                            },
+                            enabled = codigo.isNotEmpty(),
+                        ) {
                             Icon(
                                 if (copiado) Icons.Filled.Check else Icons.Filled.ContentCopy,
                                 contentDescription = null,
@@ -124,7 +135,7 @@ fun HogarCreadoScreen(onIrATareas: () -> Unit) {
                             Spacer(Modifier.width(8.dp))
                             Text(if (copiado) "Copiado" else "Copiar")
                         }
-                        FilledTonalButton(onClick = { compartirCodigo(contexto, hogar.nombre, hogar.codigo) }) {
+                        FilledTonalButton(onClick = { compartirCodigo(contexto, nombre, codigo) }, enabled = codigo.isNotEmpty()) {
                             Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Text("Compartir")
@@ -146,6 +157,11 @@ fun HogarCreadoScreen(onIrATareas: () -> Unit) {
 @Composable
 private fun HogarCreadoPreview() {
     HogareaTheme(oscuro = false, onCambiarTema = {}) {
-        FondoHogarea { HogarCreadoScreen(onIrATareas = {}) }
+        FondoHogarea {
+            HogarCreadoScreen(
+                estado = CrearHogarUiState(hogarCreado = Hogar(id = "nainari", nombre = "Casa Nainari", codigo = "CASA-7K2M")),
+                onIrATareas = {},
+            )
+        }
     }
 }

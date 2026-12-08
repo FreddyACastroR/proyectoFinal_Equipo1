@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.MeetingRoom
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -29,42 +30,69 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import mx.itson.hogarea.dominio.modelo.Habitacion
-import mx.itson.hogarea.datos.Repositorio
-import mx.itson.hogarea.ui.componentes.iconosHabitacion
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import mx.itson.hogarea.ui.componentes.BarraSuperior
 import mx.itson.hogarea.ui.componentes.SelectorIconoColor
+import mx.itson.hogarea.ui.componentes.iconosHabitacion
+import mx.itson.hogarea.ui.componentes.rememberMensajes
 import mx.itson.hogarea.ui.theme.FondoHogarea
 import mx.itson.hogarea.ui.theme.HogareaTheme
 
 @Composable
-fun HabitacionFormScreen(id: String?, agregarTarea: Boolean, onAtras: () -> Unit) {
-    val original = remember(id) { id?.let { Repositorio.habitacion(it) } }
-    val editar = original != null
+fun HabitacionFormRuta(
+    agregarTarea: Boolean,
+    onAtras: () -> Unit,
+    viewModel: HabitacionesViewModel = viewModel(factory = HabitacionesViewModel.Fabrica),
+) {
+    val estado by viewModel.estado.collectAsStateWithLifecycle()
+    HabitacionFormScreen(
+        estado = estado,
+        agregarTarea = agregarTarea,
+        onAtras = onAtras,
+        onNombre = viewModel::cambiarNombre,
+        onIcono = viewModel::cambiarIcono,
+        onColor = viewModel::cambiarColor,
+        onAgregarTarea = viewModel::agregarTarea,
+        onQuitarTarea = viewModel::quitarTarea,
+        onGuardar = { viewModel.guardar(onAtras) },
+        onMensajeVisto = viewModel::mensajeVisto,
+    )
+}
+
+@Composable
+fun HabitacionFormScreen(
+    estado: HabitacionesUiState,
+    agregarTarea: Boolean,
+    onAtras: () -> Unit,
+    onNombre: (String) -> Unit,
+    onIcono: (Int) -> Unit,
+    onColor: (Int) -> Unit,
+    onAgregarTarea: (String) -> Unit,
+    onQuitarTarea: (String) -> Unit,
+    onGuardar: () -> Unit,
+    onMensajeVisto: () -> Unit,
+) {
     val cs = MaterialTheme.colorScheme
-    var nombre by rememberSaveable { mutableStateOf(original?.nombre ?: "") }
-    var icono by rememberSaveable { mutableIntStateOf(original?.icono ?: 14) }
-    var color by rememberSaveable { mutableIntStateOf(original?.color ?: 0) }
-    val tareas = remember { mutableStateListOf<String>().apply { addAll(original?.predeterminadas.orEmpty()) } }
+    val mensajes = rememberMensajes(estado.mensaje, onMensajeVisto)
     var nuevaTarea by remember { mutableStateOf(if (agregarTarea) "" else null) }
 
     Scaffold(
         containerColor = Color.Transparent,
-        topBar = { BarraSuperior(if (editar) "Editar habitación" else "Agregar habitación", onAtras = onAtras) },
+        topBar = { BarraSuperior(if (estado.editando) "Editar habitación" else "Agregar habitación", onAtras = onAtras) },
+        snackbarHost = { SnackbarHost(mensajes) },
         bottomBar = {
             Row(
                 Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
@@ -72,13 +100,8 @@ fun HabitacionFormScreen(id: String?, agregarTarea: Boolean, onAtras: () -> Unit
             ) {
                 OutlinedButton(onClick = onAtras, modifier = Modifier.weight(1f).height(48.dp)) { Text("Cancelar") }
                 Button(
-                    onClick = {
-                        Repositorio.guardarHabitacion(
-                            Habitacion(nombre.trim(), tareas.toList(), icono, color, id = original?.id.orEmpty(), hogarId = original?.hogarId.orEmpty()),
-                        )
-                        onAtras()
-                    },
-                    enabled = nombre.isNotBlank(),
+                    onClick = onGuardar,
+                    enabled = estado.puedeGuardar,
                     modifier = Modifier.weight(1f).height(48.dp),
                 ) { Text("Guardar") }
             }
@@ -93,14 +116,16 @@ fun HabitacionFormScreen(id: String?, agregarTarea: Boolean, onAtras: () -> Unit
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             OutlinedTextField(
-                value = nombre,
-                onValueChange = { nombre = it },
+                value = estado.nombre,
+                onValueChange = onNombre,
                 label = { Text("Nombre de la habitación") },
-                leadingIcon = { Icon(iconosHabitacion[icono], contentDescription = null) },
+                leadingIcon = {
+                    Icon(iconosHabitacion.getOrElse(estado.icono) { Icons.Filled.MeetingRoom }, contentDescription = null)
+                },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
-            SelectorIconoColor(iconosHabitacion, icono, { icono = it }, color, { color = it })
+            SelectorIconoColor(iconosHabitacion, estado.icono, onIcono, estado.color, onColor)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Tareas predeterminadas", style = MaterialTheme.typography.titleSmall)
                 Text(
@@ -110,7 +135,7 @@ fun HabitacionFormScreen(id: String?, agregarTarea: Boolean, onAtras: () -> Unit
                 )
             }
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerLow)) {
-                if (tareas.isEmpty()) {
+                if (estado.tareas.isEmpty()) {
                     Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Icon(Icons.Filled.Checklist, contentDescription = null, tint = cs.onSurfaceVariant)
                         Text(
@@ -120,11 +145,11 @@ fun HabitacionFormScreen(id: String?, agregarTarea: Boolean, onAtras: () -> Unit
                         )
                     }
                 } else {
-                    tareas.forEach { tarea ->
+                    estado.tareas.forEach { tarea ->
                         ListItem(
                             headlineContent = { Text(tarea) },
                             trailingContent = {
-                                IconButton(onClick = { tareas.remove(tarea) }) {
+                                IconButton(onClick = { onQuitarTarea(tarea) }) {
                                     Icon(Icons.Filled.Delete, contentDescription = "Quitar $tarea", tint = cs.error)
                                 }
                             },
@@ -158,10 +183,10 @@ fun HabitacionFormScreen(id: String?, agregarTarea: Boolean, onAtras: () -> Unit
             confirmButton = {
                 TextButton(
                     onClick = {
-                        tareas.add(limpia)
+                        onAgregarTarea(limpia)
                         nuevaTarea = null
                     },
-                    enabled = limpia.isNotEmpty() && limpia !in tareas,
+                    enabled = limpia.isNotEmpty() && limpia !in estado.tareas,
                 ) { Text("Agregar") }
             },
             dismissButton = { TextButton(onClick = { nuevaTarea = null }) { Text("Cancelar") } },
@@ -169,11 +194,27 @@ fun HabitacionFormScreen(id: String?, agregarTarea: Boolean, onAtras: () -> Unit
     }
 }
 
+@Composable
+private fun HabitacionFormEjemplo(estado: HabitacionesUiState) {
+    HabitacionFormScreen(
+        estado = estado,
+        agregarTarea = false,
+        onAtras = {},
+        onNombre = {},
+        onIcono = {},
+        onColor = {},
+        onAgregarTarea = {},
+        onQuitarTarea = {},
+        onGuardar = {},
+        onMensajeVisto = {},
+    )
+}
+
 @Preview(showBackground = true, widthDp = 360, heightDp = 800)
 @Composable
 private fun HabitacionFormPreview() {
     HogareaTheme(oscuro = false, onCambiarTema = {}) {
-        FondoHogarea { HabitacionFormScreen(id = null, agregarTarea = false, onAtras = {}) }
+        FondoHogarea { HabitacionFormEjemplo(HabitacionesUiState()) }
     }
 }
 
@@ -181,6 +222,16 @@ private fun HabitacionFormPreview() {
 @Composable
 private fun HabitacionFormOscuroPreview() {
     HogareaTheme(oscuro = true, onCambiarTema = {}) {
-        FondoHogarea { HabitacionFormScreen(id = null, agregarTarea = false, onAtras = {}) }
+        FondoHogarea {
+            HabitacionFormEjemplo(
+                HabitacionesUiState(
+                    editando = true,
+                    nombre = "Cocina",
+                    icono = 0,
+                    color = 1,
+                    tareas = listOf("Lavar los trastes", "Limpiar la estufa"),
+                ),
+            )
+        }
     }
 }

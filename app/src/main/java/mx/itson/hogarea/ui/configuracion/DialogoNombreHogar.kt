@@ -34,7 +34,10 @@ fun DialogoNombreHogar(nombreActual: String, onCancelar: () -> Unit, onGuardar: 
             }
         },
         confirmButton = {
-            TextButton(onClick = { onGuardar(nombre.trim()) }, enabled = nombre.isNotBlank()) { Text("Guardar") }
+            TextButton(
+                onClick = { onGuardar(nombre.trim()) },
+                enabled = nombre.isNotBlank() && nombre.trim() != nombreActual,
+            ) { Text("Guardar") }
         },
         dismissButton = { TextButton(onClick = onCancelar) { Text("Cancelar") } },
     )
