@@ -1,6 +1,5 @@
 package mx.itson.hogarea.ui.detalle
 
-import mx.itson.hogarea.dominio.reglas.fechaDeHoy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,13 +29,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import mx.itson.hogarea.dominio.modelo.Tarea
 import mx.itson.hogarea.dominio.reglas.enumerar
+import mx.itson.hogarea.dominio.reglas.fechaDeHoy
 import mx.itson.hogarea.ui.componentes.CampoFecha
 import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HojaPausar(tarea: Tarea, onCancelar: () -> Unit, onPausar: (LocalDate, LocalDate) -> Unit) {
-    val hoy = remember { fechaDeHoy() }
+fun HojaPausar(
+    tarea: Tarea,
+    onCancelar: () -> Unit,
+    onPausar: (LocalDate, LocalDate) -> Unit,
+    hoy: LocalDate = fechaDeHoy(),
+) {
     var desde by remember { mutableStateOf(hoy) }
     var hasta by remember { mutableStateOf(hoy.plusWeeks(1)) }
     val periodos = listOf("1 semana" to desde.plusWeeks(1), "2 semanas" to desde.plusWeeks(2), "1 mes" to desde.plusMonths(1))
