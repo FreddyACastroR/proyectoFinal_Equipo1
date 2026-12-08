@@ -1,6 +1,5 @@
 package mx.itson.hogarea.ui.estadisticas
 
-import mx.itson.hogarea.dominio.reglas.fechaDeHoy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,10 +36,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,47 +46,31 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import mx.itson.hogarea.datos.Repositorio
-import mx.itson.hogarea.datos.Sesion
-import mx.itson.hogarea.dominio.reglas.completadasEn
-import mx.itson.hogarea.dominio.reglas.cuentanTareasEnEquipo
-import mx.itson.hogarea.dominio.reglas.cumplimiento
 import mx.itson.hogarea.dominio.reglas.enumerar
-import mx.itson.hogarea.dominio.reglas.faltantesEn
 import mx.itson.hogarea.dominio.reglas.fechaCorta
-import mx.itson.hogarea.dominio.reglas.periodos
-import mx.itson.hogarea.dominio.reglas.porMiembro
+import mx.itson.hogarea.ui.componentes.IconoTarea
 import mx.itson.hogarea.ui.theme.Exito
 import mx.itson.hogarea.ui.theme.ExitoOscuro
 import mx.itson.hogarea.ui.theme.FondoHogarea
 import mx.itson.hogarea.ui.theme.HogareaTheme
 import mx.itson.hogarea.ui.theme.LocalTema
-import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun PorHogar(modifier: Modifier = Modifier) {
+fun PorHogar(
+    datos: PorHogarUi?,
+    onHogar: (String) -> Unit,
+    onGranularidad: (Int) -> Unit,
+    onPeriodo: (Int) -> Unit,
+    onVerTodas: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val cs = MaterialTheme.colorScheme
     val verde = if (LocalTema.current.oscuro) ExitoOscuro else Exito
-    val hogares = Repositorio.hogares
-    var hogarId by rememberSaveable { mutableStateOf(Sesion.hogarActivo.id) }
-    var granularidad by rememberSaveable { mutableIntStateOf(1) }
-    var elegido by rememberSaveable { mutableIntStateOf(0) }
-    var verTodas by rememberSaveable { mutableStateOf(false) }
-    val hogar = hogares.firstOrNull { it.id == hogarId } ?: hogares.firstOrNull()
-    if (hogar == null) {
+    if (datos == null) {
         SinHogar(modifier)
         return
     }
-
-    val hoy = fechaDeHoy()
-    val historial = Repositorio.historial
-    val opciones = periodos(granularidad, historial.filter { it.hogarId == hogar.id }, hoy)
-    val periodo = opciones.getOrElse(elegido) { opciones.first() }
-    val completadas = completadasEn(historial, periodo, setOf(hogar.id))
-    val faltantes = faltantesEn(Repositorio.tareas, historial, periodo, setOf(hogar.id), hoy)
-    val miembros = porMiembro(completadas, hogar.personas)
-    val hayDatos = completadas.isNotEmpty() || faltantes.isNotEmpty()
 
     Column(
         modifier
@@ -98,48 +79,40 @@ fun PorHogar(modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Filtro(Icons.Filled.Home, hogar.nombre, hogares.map { it.nombre }) { hogarId = hogares[it].id }
-            Filtro(Icons.Filled.CalendarMonth, periodo.etiqueta, opciones.map { it.etiqueta }) { elegido = it }
+            Filtro(Icons.Filled.Home, datos.hogar, datos.hogares.map { it.nombre }) { onHogar(datos.hogares[it].id) }
+            Filtro(Icons.Filled.CalendarMonth, datos.periodo, datos.periodos, onPeriodo)
         }
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             listOf("Día", "Mes", "Año").forEachIndexed { i, texto ->
                 SegmentedButton(
-                    selected = granularidad == i,
-                    onClick = {
-                        granularidad = i
-                        elegido = 0
-                    },
+                    selected = datos.granularidad == i,
+                    onClick = { onGranularidad(i) },
                     shape = SegmentedButtonDefaults.itemShape(index = i, count = 3),
                 ) { Text(texto) }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Indicador("${completadas.size}", "Completadas", cs.primary, Modifier.weight(1f))
-            Indicador("${faltantes.size}", "No realizadas", cs.error, Modifier.weight(1f))
-            Indicador(
-                if (hayDatos) "${cumplimiento(completadas.size, faltantes.size)}%" else "—",
-                "Cumplimiento",
-                verde,
-                Modifier.weight(1f),
-            )
+            Indicador("${datos.completadas}", "Completadas", cs.primary, Modifier.weight(1f))
+            Indicador("${datos.faltantes.size}", "No realizadas", cs.error, Modifier.weight(1f))
+            Indicador(datos.cumplimiento?.let { "$it%" } ?: "—", "Cumplimiento", verde, Modifier.weight(1f))
         }
         TarjetaGrafica(
             "Tareas completadas por miembro",
-            "${periodo.etiqueta} · ${hogar.nombre}",
-            nota = if (cuentanTareasEnEquipo(miembros, completadas.size)) "Una tarea en equipo cuenta para cada quien que la hizo." else null,
-        ) { BarrasPorMiembro(miembros) }
-        TarjetaGrafica("Reparto de tareas en el hogar", null) { BarraReparto(miembros) }
+            "${datos.periodo} · ${datos.hogar}",
+            nota = if (datos.cuentanEnEquipo) "Una tarea en equipo cuenta para cada quien que la hizo." else null,
+        ) { BarrasPorMiembro(datos.porMiembro) }
+        TarjetaGrafica("Reparto de tareas en el hogar", null) { BarraReparto(datos.porMiembro) }
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerLow)) {
             Row(
                 Modifier.padding(start = 16.dp, top = 8.dp, end = 8.dp).fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("Tareas no realizadas", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).padding(vertical = 12.dp))
-                if (faltantes.size > 2) {
-                    TextButton(onClick = { verTodas = !verTodas }) { Text(if (verTodas) "Ver menos" else "Ver las ${faltantes.size}") }
+                if (datos.faltantes.size > 2) {
+                    TextButton(onClick = onVerTodas) { Text(if (datos.verTodas) "Ver menos" else "Ver las ${datos.faltantes.size}") }
                 }
             }
-            if (faltantes.isEmpty()) {
+            if (datos.faltantes.isEmpty()) {
                 Text(
                     "No quedó ninguna tarea sin hacer en este periodo.",
                     style = MaterialTheme.typography.bodyMedium,
@@ -147,12 +120,13 @@ fun PorHogar(modifier: Modifier = Modifier) {
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                 )
             }
-            (if (verTodas) faltantes else faltantes.take(2)).forEach { faltante ->
+            (if (datos.verTodas) datos.faltantes else datos.faltantes.take(2)).forEach { faltante ->
                 ListItem(
                     headlineContent = { Text(faltante.tarea.nombre) },
                     supportingContent = {
                         Text("${enumerar(faltante.quienes.map { it.corto }).ifEmpty { "Sin asignar" }} · ${fechaCorta(faltante.fecha)}")
                     },
+                    leadingContent = { IconoTarea(faltante.tarea.icono, tint = cs.onSurfaceVariant) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 )
             }
@@ -213,6 +187,8 @@ internal fun Indicador(valor: String, texto: String, color: Color, modifier: Mod
 @Composable
 private fun PorHogarPreview() {
     HogareaTheme(oscuro = false, onCambiarTema = {}) {
-        FondoHogarea { PorHogar(Modifier.fillMaxSize()) }
+        FondoHogarea {
+            PorHogar(porHogarDeEjemplo, onHogar = {}, onGranularidad = {}, onPeriodo = {}, onVerTodas = {}, modifier = Modifier.fillMaxSize())
+        }
     }
 }
