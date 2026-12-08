@@ -5,7 +5,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 
-// El interruptor tema oscuro
 class TemaApp(val oscuro: Boolean, val cambiar: (Boolean) -> Unit)
 
 val LocalTema = compositionLocalOf { TemaApp(oscuro = false, cambiar = {}) }
