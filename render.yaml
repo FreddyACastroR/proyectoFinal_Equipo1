@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: hogarea-api
+    runtime: docker
+    plan: free
+    branch: firebase
+    rootDir: api
+    dockerfilePath: ./Dockerfile
+    autoDeploy: true
+    healthCheckPath: /salud
+    envVars:
+      - key: FIREBASE_LLAVE
+        sync: false
