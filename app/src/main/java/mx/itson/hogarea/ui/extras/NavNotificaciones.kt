@@ -6,5 +6,5 @@ import androidx.navigation.compose.composable
 import mx.itson.hogarea.ui.navegacion.Rutas
 
 fun NavGraphBuilder.notificaciones(nav: NavController) {
-    composable(Rutas.NOTIFICACIONES) { NotificacionesScreen(onAtras = { nav.popBackStack() }) }
+    composable(Rutas.NOTIFICACIONES) { NotificacionesRuta(onAtras = { nav.popBackStack() }) }
 }
