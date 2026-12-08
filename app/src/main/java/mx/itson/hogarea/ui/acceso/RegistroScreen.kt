@@ -2,7 +2,6 @@ package mx.itson.hogarea.ui.acceso
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,29 +12,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -43,39 +33,60 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
-import mx.itson.hogarea.dominio.reglas.contrasenaValida
-import mx.itson.hogarea.dominio.reglas.correoValido
-import mx.itson.hogarea.datos.crearCuenta
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import mx.itson.hogarea.ui.componentes.BarraSuperior
 import mx.itson.hogarea.ui.componentes.CampoFecha
 import mx.itson.hogarea.ui.componentes.CampoSelector
-import java.time.LocalDate
+import mx.itson.hogarea.ui.componentes.rememberMensajes
 import mx.itson.hogarea.ui.theme.FondoHogarea
 import mx.itson.hogarea.ui.theme.HogareaTheme
+import java.time.LocalDate
 
 @Composable
-fun RegistroScreen(onAtras: () -> Unit, onCrearCuenta: () -> Unit) {
-    val cs = MaterialTheme.colorScheme
+fun RegistroRuta(
+    onAtras: () -> Unit,
+    onCuentaCreada: () -> Unit,
+    viewModel: RegistroViewModel = viewModel(factory = RegistroViewModel.Fabrica),
+) {
+    val estado by viewModel.estado.collectAsStateWithLifecycle()
+    RegistroScreen(
+        estado = estado,
+        onAtras = onAtras,
+        onNombre = viewModel::cambiarNombre,
+        onGenero = viewModel::cambiarGenero,
+        onNacimiento = viewModel::cambiarNacimiento,
+        onCorreo = viewModel::cambiarCorreo,
+        onContrasena = viewModel::cambiarContrasena,
+        onConfirmar = viewModel::cambiarConfirmar,
+        onTerminos = viewModel::cambiarTerminos,
+        onCrearCuenta = { viewModel.crearCuenta(onCuentaCreada) },
+        onMensajeVisto = viewModel::mensajeVisto,
+    )
+}
 
-    var nombre by rememberSaveable { mutableStateOf("") }
-    var genero by rememberSaveable { mutableStateOf("Prefiero no decir") }
-    var nacimiento by rememberSaveable { mutableStateOf<LocalDate?>(null) }
-    var correo by rememberSaveable { mutableStateOf("") }
-    var contrasena by rememberSaveable { mutableStateOf("") }
-    var confirmar by rememberSaveable { mutableStateOf("") }
-    var terminos by rememberSaveable { mutableStateOf(false) }
-    var correoUsado by rememberSaveable { mutableStateOf(false) }
-    var guardando by remember { mutableStateOf(false) }
-    var problema by remember { mutableStateOf<String?>(null) }
-    val alcance = rememberCoroutineScope()
-    val coinciden = contrasena == confirmar
-    val correoBien = correoValido(correo)
-    val contrasenaBien = contrasenaValida(contrasena)
+@Composable
+fun RegistroScreen(
+    estado: RegistroUiState,
+    onAtras: () -> Unit,
+    onNombre: (String) -> Unit,
+    onGenero: (String) -> Unit,
+    onNacimiento: (LocalDate?) -> Unit,
+    onCorreo: (String) -> Unit,
+    onContrasena: (String) -> Unit,
+    onConfirmar: (String) -> Unit,
+    onTerminos: (Boolean) -> Unit,
+    onCrearCuenta: () -> Unit,
+    onMensajeVisto: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val mensajes = rememberMensajes(estado.mensaje, onMensajeVisto)
+    val correoMal = estado.correo.isNotEmpty() && !estado.correoBien
 
     Scaffold(
         containerColor = Color.Transparent,
         topBar = { BarraSuperior("Crear cuenta", onAtras = onAtras) },
+        snackbarHost = { SnackbarHost(mensajes) },
     ) { padding ->
         Column(
             Modifier
@@ -91,34 +102,38 @@ fun RegistroScreen(onAtras: () -> Unit, onCrearCuenta: () -> Unit) {
                 color = cs.onSurfaceVariant,
             )
             OutlinedTextField(
-                value = nombre,
-                onValueChange = { nombre = it },
+                value = estado.nombre,
+                onValueChange = onNombre,
                 label = { Text("Nombre completo") },
                 leadingIcon = { Icon(Icons.Filled.Person, contentDescription = null) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
-
             CampoSelector(
                 etiqueta = "Género",
-                valor = genero,
+                valor = estado.genero,
                 opciones = listOf("Femenino", "Masculino", "Otro", "Prefiero no decir"),
-                onElegir = { genero = it },
+                onElegir = onGenero,
                 modifier = Modifier.fillMaxWidth(),
             )
-            CampoFecha("Nacimiento", nacimiento, { nacimiento = it }, Modifier.fillMaxWidth())
+            CampoFecha(
+                etiqueta = "Nacimiento",
+                fecha = estado.nacimiento,
+                onElegir = onNacimiento,
+                modifier = Modifier.fillMaxWidth(),
+                minimo = estado.nacimientoMasAntiguo,
+                maximo = estado.hoy,
+                error = estado.errorNacimiento,
+            )
             OutlinedTextField(
-                value = correo,
-                onValueChange = {
-                    correo = it
-                    correoUsado = false
-                },
-                isError = (correo.isNotEmpty() && !correoBien) || correoUsado,
+                value = estado.correo,
+                onValueChange = onCorreo,
+                isError = correoMal || estado.errorCorreo != null,
                 supportingText = when {
-                    correoUsado -> {
-                        { Text(problema ?: "Ya hay una cuenta con ese correo. Inicia sesión o usa otro.") }
+                    estado.errorCorreo != null -> {
+                        { Text(estado.errorCorreo) }
                     }
-                    correo.isNotEmpty() && !correoBien -> {
+                    correoMal -> {
                         { Text("Escribe un correo válido, como nombre@correo.com") }
                     }
                     else -> null
@@ -130,11 +145,11 @@ fun RegistroScreen(onAtras: () -> Unit, onCrearCuenta: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
-                value = contrasena,
-                onValueChange = { contrasena = it },
+                value = estado.contrasena,
+                onValueChange = onContrasena,
                 label = { Text("Contraseña") },
                 leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null) },
-                isError = contrasena.isNotEmpty() && !contrasenaBien,
+                isError = estado.contrasena.isNotEmpty() && !estado.contrasenaBien,
                 supportingText = { Text("Mínimo 8 caracteres e incluye un número") },
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -142,12 +157,12 @@ fun RegistroScreen(onAtras: () -> Unit, onCrearCuenta: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
-                value = confirmar,
-                onValueChange = { confirmar = it },
+                value = estado.confirmar,
+                onValueChange = onConfirmar,
                 label = { Text("Confirmar contraseña") },
                 leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null) },
-                isError = !coinciden,
-                supportingText = if (!coinciden) {
+                isError = !estado.coinciden,
+                supportingText = if (!estado.coinciden) {
                     { Text("Las contraseñas no coinciden") }
                 } else {
                     null
@@ -158,25 +173,17 @@ fun RegistroScreen(onAtras: () -> Unit, onCrearCuenta: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
             )
             Row(
-                Modifier.fillMaxWidth().clickable { terminos = !terminos },
+                Modifier.fillMaxWidth().clickable { onTerminos(!estado.terminos) },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Checkbox(checked = terminos, onCheckedChange = { terminos = it })
+                Checkbox(checked = estado.terminos, onCheckedChange = onTerminos)
                 Text("Acepto los términos y el aviso de privacidad", style = MaterialTheme.typography.bodyMedium)
             }
             Button(
-                onClick = {
-                    guardando = true
-                    alcance.launch {
-                        problema = crearCuenta(nombre, genero, nacimiento, correo, contrasena)
-                        guardando = false
-                        if (problema == null) onCrearCuenta() else correoUsado = true
-                    }
-                },
-                enabled = !guardando && terminos && coinciden && nombre.isNotBlank() && correoBien && contrasenaBien &&
-                        nacimiento != null,
+                onClick = onCrearCuenta,
+                enabled = estado.puedeCrear,
                 modifier = Modifier.fillMaxWidth().height(48.dp),
-            ) { Text("Crear cuenta") }
+            ) { Text(if (estado.guardando) "Creando cuenta…" else "Crear cuenta") }
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.Center,
@@ -193,6 +200,25 @@ fun RegistroScreen(onAtras: () -> Unit, onCrearCuenta: () -> Unit) {
 @Composable
 private fun RegistroPreview() {
     HogareaTheme(oscuro = false, onCambiarTema = {}) {
-        FondoHogarea { RegistroScreen(onAtras = {}, onCrearCuenta = {}) }
+        FondoHogarea {
+            RegistroScreen(
+                estado = RegistroUiState(
+                    nombre = "Ángel Ruiz",
+                    nacimiento = LocalDate.of(2004, 5, 12),
+                    correo = "angel@correo.com",
+                    errorCorreo = "Ya hay una cuenta con ese correo. Inicia sesión o usa otro.",
+                ),
+                onAtras = {},
+                onNombre = {},
+                onGenero = {},
+                onNacimiento = {},
+                onCorreo = {},
+                onContrasena = {},
+                onConfirmar = {},
+                onTerminos = {},
+                onCrearCuenta = {},
+                onMensajeVisto = {},
+            )
+        }
     }
 }

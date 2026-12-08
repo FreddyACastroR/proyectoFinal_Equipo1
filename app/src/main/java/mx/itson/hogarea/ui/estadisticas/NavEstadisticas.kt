@@ -6,7 +6,6 @@ import androidx.navigation.compose.composable
 import mx.itson.hogarea.ui.navegacion.Rutas
 import mx.itson.hogarea.ui.navegacion.irAPestana
 
-
 fun NavGraphBuilder.estadisticas(nav: NavController) {
-    composable(Rutas.ESTADISTICAS) { EstadisticasScreen(onIrPestana = nav::irAPestana) }
+    composable(Rutas.ESTADISTICAS) { EstadisticasRuta(onIrPestana = nav::irAPestana) }
 }

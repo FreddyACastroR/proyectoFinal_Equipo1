@@ -1,6 +1,5 @@
 package mx.itson.hogarea.ui.acceso
 
-import mx.itson.hogarea.datos.Sesion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,14 +11,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Email
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.text.input.KeyboardType
-import kotlinx.coroutines.launch
-import mx.itson.hogarea.dominio.reglas.correoValido
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material3.Button
@@ -32,27 +27,30 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import mx.itson.hogarea.ui.componentes.BarraSuperior
 import mx.itson.hogarea.ui.theme.FondoHogarea
 import mx.itson.hogarea.ui.theme.HogareaTheme
 
 @Composable
-fun RecuperarScreen(onAtras: () -> Unit) {
-    var correo by rememberSaveable { mutableStateOf("") }
-    var errorCorreo by rememberSaveable { mutableStateOf(false) }
-    var sinCuenta by rememberSaveable { mutableStateOf(false) }
-    var problema by rememberSaveable { mutableStateOf<String?>(null) }
-    var enviado by rememberSaveable { mutableStateOf(false) }
-    val alcance = rememberCoroutineScope()
+fun RecuperarRuta(
+    onAtras: () -> Unit,
+    viewModel: RecuperarViewModel = viewModel(factory = RecuperarViewModel.Fabrica),
+) {
+    val estado by viewModel.estado.collectAsStateWithLifecycle()
+    RecuperarScreen(estado = estado, onAtras = onAtras, onCorreo = viewModel::cambiarCorreo, onEnviar = viewModel::enviar)
+}
+
+@Composable
+fun RecuperarScreen(estado: RecuperarUiState, onAtras: () -> Unit, onCorreo: (String) -> Unit, onEnviar: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     Scaffold(
         containerColor = Color.Transparent,
@@ -72,7 +70,7 @@ fun RecuperarScreen(onAtras: () -> Unit) {
                 Icon(Icons.Filled.Key, contentDescription = null, tint = cs.onPrimaryContainer)
             }
             Text("¿Olvidaste tu contraseña?", style = MaterialTheme.typography.headlineSmall)
-            if (enviado) {
+            if (estado.enviado) {
                 Card(
                     colors = CardDefaults.cardColors(
                         containerColor = cs.primaryContainer,
@@ -82,7 +80,8 @@ fun RecuperarScreen(onAtras: () -> Unit) {
                     Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Icon(Icons.Filled.CheckCircle, contentDescription = null)
                         Text(
-                            "Te enviamos el enlace a ${correo.trim()}. Ábrelo desde tu correo para crear tu nueva contraseña.",
+                            "Si hay una cuenta con ese correo, te llegará un enlace para crear tu contraseña. " +
+                                "Revisa también tu carpeta de spam.",
                             style = MaterialTheme.typography.bodyLarge,
                         )
                     }
@@ -97,19 +96,15 @@ fun RecuperarScreen(onAtras: () -> Unit) {
                     color = cs.onSurfaceVariant,
                 )
                 OutlinedTextField(
-                    value = correo,
-                    onValueChange = {
-                        correo = it
-                        errorCorreo = false
-                        sinCuenta = false
-                    },
-                    isError = errorCorreo || sinCuenta,
+                    value = estado.correo,
+                    onValueChange = onCorreo,
+                    isError = estado.errorCorreo || estado.error != null,
                     supportingText = when {
-                        errorCorreo -> {
+                        estado.errorCorreo -> {
                             { Text("Escribe un correo válido, como nombre@correo.com") }
                         }
-                        sinCuenta -> {
-                            { Text(problema.orEmpty()) }
+                        estado.error != null -> {
+                            { Text(estado.error) }
                         }
                         else -> null
                     },
@@ -120,28 +115,20 @@ fun RecuperarScreen(onAtras: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Button(
-                    onClick = {
-                        if (!correoValido(correo)) {
-                            errorCorreo = true
-                        } else {
-                            alcance.launch {
-                                problema = Sesion.recuperar(correo)
-                                if (problema == null) enviado = true else sinCuenta = true
-                            }
-                        }
-                    },
+                    onClick = onEnviar,
+                    enabled = !estado.enviando,
                     modifier = Modifier.fillMaxWidth().height(48.dp),
                 ) {
-                    Text("Enviar enlace")
+                    Text(if (estado.enviando) "Enviando…" else "Enviar enlace")
                 }
-            }
-            Card(colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerLow)) {
-                Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Icon(Icons.Filled.Info, contentDescription = null, tint = cs.onSurfaceVariant)
-                    Text(
-                        "El enlace vence en 30 minutos. Si no llega, revisa tu carpeta de spam.",
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
+                Card(colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerLow)) {
+                    Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Icon(Icons.Filled.Info, contentDescription = null, tint = cs.onSurfaceVariant)
+                        Text(
+                            "El enlace llega a tu correo. Ábrelo desde ahí para crear tu nueva contraseña.",
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                    }
                 }
             }
         }
@@ -152,6 +139,23 @@ fun RecuperarScreen(onAtras: () -> Unit) {
 @Composable
 private fun RecuperarPreview() {
     HogareaTheme(oscuro = false, onCambiarTema = {}) {
-        FondoHogarea { RecuperarScreen(onAtras = {}) }
+        FondoHogarea {
+            RecuperarScreen(estado = RecuperarUiState(correo = "angel@correo.com"), onAtras = {}, onCorreo = {}, onEnviar = {})
+        }
+    }
+}
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 800)
+@Composable
+private fun RecuperarEnviadoPreview() {
+    HogareaTheme(oscuro = false, onCambiarTema = {}) {
+        FondoHogarea {
+            RecuperarScreen(
+                estado = RecuperarUiState(correo = "angel@correo.com", enviado = true),
+                onAtras = {},
+                onCorreo = {},
+                onEnviar = {},
+            )
+        }
     }
 }

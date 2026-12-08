@@ -1,6 +1,5 @@
 package mx.itson.hogarea.ui.extras
 
-import mx.itson.hogarea.dominio.reglas.fechaDeHoy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -48,37 +48,61 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import mx.itson.hogarea.dominio.modelo.Recompensa
-import mx.itson.hogarea.datos.Repositorio
-import mx.itson.hogarea.datos.Sesion
-import mx.itson.hogarea.datos.esAdmin
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import mx.itson.hogarea.dominio.modelo.Canje
+import mx.itson.hogarea.dominio.modelo.Persona
+import mx.itson.hogarea.dominio.modelo.Reconocimiento
 import mx.itson.hogarea.ui.componentes.Avatar
 import mx.itson.hogarea.ui.componentes.BarraSuperior
+import mx.itson.hogarea.ui.componentes.rememberMensajes
 import mx.itson.hogarea.ui.theme.FondoHogarea
 import mx.itson.hogarea.ui.theme.HogareaTheme
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 @Composable
-fun PuntosScreen(onAtras: () -> Unit, onHistorial: () -> Unit) {
+fun PuntosRuta(
+    onAtras: () -> Unit,
+    onHistorial: () -> Unit,
+    viewModel: PuntosViewModel = viewModel(factory = PuntosViewModel.Fabrica),
+) {
+    val estado by viewModel.estado.collectAsStateWithLifecycle()
+    PuntosScreen(
+        estado = estado,
+        onAtras = onAtras,
+        onHistorial = onHistorial,
+        onPedirCanje = viewModel::pedirCanje,
+        onConfirmarCanje = viewModel::confirmarCanje,
+        onCancelarCanje = viewModel::cancelarCanje,
+        onAbrirNueva = viewModel::abrirNueva,
+        onCerrarNueva = viewModel::cerrarNueva,
+        onAgregar = viewModel::agregarRecompensa,
+        onMensajeVisto = viewModel::mensajeVisto,
+    )
+}
+
+private fun textoFaltan(puntos: Int): String = if (puntos == 1) "Te falta 1 punto" else "Te faltan $puntos puntos"
+
+@Composable
+fun PuntosScreen(
+    estado: PuntosUiState,
+    onAtras: () -> Unit,
+    onHistorial: () -> Unit,
+    onPedirCanje: (String) -> Unit,
+    onConfirmarCanje: () -> Unit,
+    onCancelarCanje: () -> Unit,
+    onAbrirNueva: () -> Unit,
+    onCerrarNueva: () -> Unit,
+    onAgregar: (String, Int) -> Unit,
+    onMensajeVisto: () -> Unit,
+) {
     val cs = MaterialTheme.colorScheme
-    val yo = Sesion.usuario
-    val hogar = Sesion.hogarActivo
-    val ganados = Repositorio.puntosDelMes(yo, hogar)
-    val mes = fechaDeHoy().format(DateTimeFormatter.ofPattern("MMMM", Locale.forLanguageTag("es-MX")))
-    val disponibles = Repositorio.disponibles(yo)
-    val podio = Repositorio.podio(hogar)
-    val recompensas = Repositorio.recompensas(hogar)
-    val siguiente = recompensas.filter { it.costo > disponibles }.minByOrNull { it.costo }
-    val misCanjes = Repositorio.canjesDe(yo)
-    val reconocimientos = Repositorio.reconocimientos(hogar)
-    var porCanjear by remember { mutableStateOf<Recompensa?>(null) }
-    var nuevaAbierta by remember { mutableStateOf(false) }
+    val mensajes = rememberMensajes(estado.mensaje, onMensajeVisto)
+    val siguiente = estado.siguiente
 
     Scaffold(
         containerColor = Color.Transparent,
         topBar = { BarraSuperior("Puntos y recompensas", onAtras = onAtras) },
+        snackbarHost = { SnackbarHost(mensajes) },
     ) { padding ->
         Column(
             Modifier
@@ -88,6 +112,15 @@ fun PuntosScreen(onAtras: () -> Unit, onHistorial: () -> Unit) {
                 .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (estado.hogarId.isEmpty()) {
+                Text(
+                    "Cuando pertenezcas a un hogar, aquí verás tus puntos y sus recompensas.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = cs.onSurfaceVariant,
+                    modifier = Modifier.padding(8.dp),
+                )
+                return@Column
+            }
             Card(
                 Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = cs.tertiaryContainer, contentColor = cs.onTertiaryContainer),
@@ -96,24 +129,21 @@ fun PuntosScreen(onAtras: () -> Unit, onHistorial: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.Star, contentDescription = null, modifier = Modifier.size(32.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("$disponibles puntos", style = MaterialTheme.typography.headlineMedium)
+                        Text("${estado.disponibles} puntos", style = MaterialTheme.typography.headlineMedium)
                     }
                     Text(
-                        "Disponibles para canjear · ganaste $ganados este mes en ${hogar.nombre}",
+                        "Disponibles para canjear en ${estado.hogar} · ganaste ${estado.ganados} este mes",
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     if (siguiente != null) {
                         LinearProgressIndicator(
-                            progress = { (disponibles / siguiente.costo.toFloat()).coerceIn(0f, 1f) },
+                            progress = { (estado.disponibles / siguiente.costo.toFloat()).coerceIn(0f, 1f) },
                             modifier = Modifier.fillMaxWidth().height(8.dp),
                             color = cs.tertiary,
                             trackColor = cs.surfaceContainerLowest,
                         )
-                        Text(
-                            "Te faltan ${siguiente.costo - disponibles} puntos para «${siguiente.nombre}».",
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    } else {
+                        Text("${textoFaltan(siguiente.faltan)} para «${siguiente.nombre}».", style = MaterialTheme.typography.bodyMedium)
+                    } else if (estado.recompensas.isNotEmpty()) {
                         Text("Ya te alcanza para cualquier recompensa.", style = MaterialTheme.typography.bodyMedium)
                     }
                 }
@@ -122,22 +152,23 @@ fun PuntosScreen(onAtras: () -> Unit, onHistorial: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Filled.Info, contentDescription = null, modifier = Modifier.size(18.dp), tint = cs.onSurfaceVariant)
                 Text(
-                    "Cada tarea completada te da 10 puntos.",
+                    "Cada tarea completada te da 10 puntos. Los puntos son de cada hogar.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = cs.onSurfaceVariant,
                 )
             }
 
-            Titulo("Podio de $mes")
-            Podio(podio.take(3))
-            if (podio.size > 3) {
+            Titulo("Podio de ${estado.mes}")
+            Podio(estado.podio.take(3))
+            if (estado.podio.size > 3) {
                 Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerLow)) {
-                    podio.drop(3).forEachIndexed { i, (persona, puntos) ->
+                    estado.podio.drop(3).forEachIndexed { i, (persona, puntos) ->
+                        val soyYo = persona.id == estado.yo.id
                         ListItem(
                             headlineContent = {
                                 Text(
-                                    if (persona == yo) "${persona.nombre} (tú)" else persona.nombre,
-                                    fontWeight = if (persona == yo) FontWeight.Bold else null,
+                                    if (soyYo) "${persona.nombre} (tú)" else persona.nombre,
+                                    fontWeight = if (soyYo) FontWeight.Bold else null,
                                 )
                             },
                             leadingContent = {
@@ -155,7 +186,7 @@ fun PuntosScreen(onAtras: () -> Unit, onHistorial: () -> Unit) {
 
             Titulo("Reconocimientos del mes")
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerLow)) {
-                if (reconocimientos.isEmpty()) {
+                if (estado.reconocimientos.isEmpty()) {
                     Text(
                         "Aún no hay reconocimientos: nadie ha completado tareas este mes.",
                         style = MaterialTheme.typography.bodyMedium,
@@ -163,7 +194,7 @@ fun PuntosScreen(onAtras: () -> Unit, onHistorial: () -> Unit) {
                         modifier = Modifier.padding(16.dp),
                     )
                 }
-                reconocimientos.forEach { (titulo, persona, motivo) ->
+                estado.reconocimientos.forEach { (titulo, persona, motivo) ->
                     ListItem(
                         headlineContent = { Text(titulo) },
                         supportingContent = { Text("${persona.corto} · $motivo") },
@@ -175,9 +206,9 @@ fun PuntosScreen(onAtras: () -> Unit, onHistorial: () -> Unit) {
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Titulo("Recompensas del hogar", Modifier.weight(1f))
-                if (esAdmin(hogar)) {
-                    TextButton(onClick = { nuevaAbierta = true }) {
+                Titulo("Recompensas de ${estado.hogar}", Modifier.weight(1f))
+                if (estado.puedeAgregar) {
+                    TextButton(onClick = onAbrirNueva) {
                         Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
                         Text("Nueva")
@@ -185,29 +216,42 @@ fun PuntosScreen(onAtras: () -> Unit, onHistorial: () -> Unit) {
                 }
             }
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerLow)) {
-                recompensas.forEach { recompensa ->
-                    val (nombre, costo) = recompensa
+                if (estado.recompensas.isEmpty()) {
+                    Text(
+                        "Este hogar todavía no tiene recompensas.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = cs.onSurfaceVariant,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                }
+                estado.recompensas.forEach { recompensa ->
                     ListItem(
-                        headlineContent = { Text(nombre) },
+                        headlineContent = { Text(recompensa.nombre) },
                         supportingContent = {
-                            Text(if (disponibles >= costo) "$costo puntos" else "$costo puntos · te faltan ${costo - disponibles}")
+                            Text(
+                                if (recompensa.alcanza) {
+                                    "${recompensa.costo} puntos"
+                                } else {
+                                    "${recompensa.costo} puntos · ${textoFaltan(recompensa.faltan)}"
+                                },
+                            )
                         },
                         leadingContent = { Icon(Icons.Filled.CardGiftcard, contentDescription = null) },
                         trailingContent = {
-                            FilledTonalButton(onClick = { porCanjear = recompensa }, enabled = disponibles >= costo) { Text("Canjear") }
+                            FilledTonalButton(onClick = { onPedirCanje(recompensa.id) }, enabled = recompensa.alcanza) { Text("Canjear") }
                         },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     )
                 }
             }
 
-            if (misCanjes.isNotEmpty()) {
+            if (estado.canjes.isNotEmpty()) {
                 Titulo("Mis canjes")
                 Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerLow)) {
-                    misCanjes.forEach { (_, nombre, costo) ->
+                    estado.canjes.forEach { canje ->
                         ListItem(
-                            headlineContent = { Text(nombre) },
-                            supportingContent = { Text("Canjeada por $costo puntos") },
+                            headlineContent = { Text(canje.recompensa) },
+                            supportingContent = { Text("Canjeada por ${canje.costo} puntos") },
                             leadingContent = { Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = cs.primary) },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         )
@@ -223,27 +267,26 @@ fun PuntosScreen(onAtras: () -> Unit, onHistorial: () -> Unit) {
         }
     }
 
-    porCanjear?.let { recompensa ->
+    estado.porCanjear?.let { recompensa ->
         AlertDialog(
-            onDismissRequest = { porCanjear = null },
+            onDismissRequest = onCancelarCanje,
             title = { Text("¿Canjear «${recompensa.nombre}»?") },
-            text = { Text("Se descuentan ${recompensa.costo} puntos. Te quedan ${disponibles - recompensa.costo}.") },
+            text = { Text("Se descuentan ${recompensa.costo} puntos. Te quedan ${estado.disponibles - recompensa.costo}.") },
             confirmButton = {
-                TextButton(onClick = {
-                    Repositorio.canjear(yo, recompensa)
-                    porCanjear = null
-                }) { Text("Canjear") }
+                TextButton(onClick = onConfirmarCanje, enabled = !estado.canjeando) {
+                    Text(if (estado.canjeando) "Canjeando…" else "Canjear")
+                }
             },
-            dismissButton = { TextButton(onClick = { porCanjear = null }) { Text("Cancelar") } },
+            dismissButton = { TextButton(onClick = onCancelarCanje, enabled = !estado.canjeando) { Text("Cancelar") } },
         )
     }
 
-    if (nuevaAbierta) {
+    if (estado.nuevaAbierta) {
         var nombre by remember { mutableStateOf("") }
         var costo by remember { mutableStateOf("") }
         val puntos = costo.toIntOrNull()
         AlertDialog(
-            onDismissRequest = { nuevaAbierta = false },
+            onDismissRequest = onCerrarNueva,
             title = { Text("Nueva recompensa") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -264,14 +307,11 @@ fun PuntosScreen(onAtras: () -> Unit, onHistorial: () -> Unit) {
             },
             confirmButton = {
                 TextButton(
-                    onClick = {
-                        Repositorio.agregarRecompensa(hogar, nombre.trim(), puntos ?: 0)
-                        nuevaAbierta = false
-                    },
-                    enabled = nombre.isNotBlank() && puntos != null && puntos > 0,
-                ) { Text("Guardar") }
+                    onClick = { onAgregar(nombre, puntos ?: 0) },
+                    enabled = !estado.guardando && nombre.isNotBlank() && puntos != null && puntos > 0,
+                ) { Text(if (estado.guardando) "Guardando…" else "Guardar") }
             },
-            dismissButton = { TextButton(onClick = { nuevaAbierta = false }) { Text("Cancelar") } },
+            dismissButton = { TextButton(onClick = onCerrarNueva, enabled = !estado.guardando) { Text("Cancelar") } },
         )
     }
 }
@@ -286,11 +326,49 @@ private fun Titulo(texto: String, modifier: Modifier = Modifier) {
     )
 }
 
+private val angel = Persona("1", "Ángel Ruiz", "angel@correo.com")
+private val ruben = Persona("2", "Rubén Soto", "ruben@correo.com")
+private val andre = Persona("3", "André Luna", "andre@correo.com")
+private val freddy = Persona("4", "Freddy Castro", "freddy@correo.com")
+
+private val estadoDeEjemplo = PuntosUiState(
+    yo = freddy,
+    hogarId = "a",
+    hogar = "Casa Nainari",
+    mes = "diciembre",
+    disponibles = 60,
+    ganados = 40,
+    podio = listOf(angel to 90, ruben to 70, andre to 50, freddy to 40),
+    reconocimientos = listOf(Reconocimiento("Más tareas completadas", angel, "9 tareas")),
+    recompensas = listOf(
+        RecompensaDePuntos("r1", "Elegir la película", 50, faltan = 0),
+        RecompensaDePuntos("r2", "Día sin trastes", 100, faltan = 40),
+    ),
+    canjes = listOf(Canje(freddy, "Elegir la película", 50, hogarId = "a")),
+    puedeAgregar = true,
+)
+
+@Composable
+private fun PuntosDeEjemplo() {
+    PuntosScreen(
+        estado = estadoDeEjemplo,
+        onAtras = {},
+        onHistorial = {},
+        onPedirCanje = {},
+        onConfirmarCanje = {},
+        onCancelarCanje = {},
+        onAbrirNueva = {},
+        onCerrarNueva = {},
+        onAgregar = { _, _ -> },
+        onMensajeVisto = {},
+    )
+}
+
 @Preview(showBackground = true, widthDp = 360, heightDp = 800)
 @Composable
 private fun PuntosPreview() {
     HogareaTheme(oscuro = false, onCambiarTema = {}) {
-        FondoHogarea { PuntosScreen(onAtras = {}, onHistorial = {}) }
+        FondoHogarea { PuntosDeEjemplo() }
     }
 }
 
@@ -298,6 +376,6 @@ private fun PuntosPreview() {
 @Composable
 private fun PuntosOscuroPreview() {
     HogareaTheme(oscuro = true, onCambiarTema = {}) {
-        FondoHogarea { PuntosScreen(onAtras = {}, onHistorial = {}) }
+        FondoHogarea { PuntosDeEjemplo() }
     }
 }

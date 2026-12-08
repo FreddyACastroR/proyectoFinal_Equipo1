@@ -1,6 +1,5 @@
 package mx.itson.hogarea.ui.extras
 
-import mx.itson.hogarea.dominio.reglas.fechaDeHoy
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,10 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -23,21 +19,19 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import mx.itson.hogarea.dominio.modelo.Completada
-import mx.itson.hogarea.datos.Repositorio
-import mx.itson.hogarea.dominio.reglas.etiquetaDia
-import mx.itson.hogarea.dominio.reglas.lunesDe
+import mx.itson.hogarea.dominio.modelo.Persona
 import mx.itson.hogarea.ui.componentes.Avatar
 import mx.itson.hogarea.ui.componentes.BarraSuperior
+import mx.itson.hogarea.ui.componentes.IconoTarea
 import mx.itson.hogarea.ui.theme.EnExitoContenedor
 import mx.itson.hogarea.ui.theme.ExitoContenedor
 import mx.itson.hogarea.ui.theme.ExitoContenedorOscuro
@@ -47,16 +41,17 @@ import mx.itson.hogarea.ui.theme.LocalTema
 import java.time.LocalDate
 
 @Composable
-fun HistorialScreen(onAtras: () -> Unit) {
+fun HistorialRuta(
+    onAtras: () -> Unit,
+    viewModel: HistorialViewModel = viewModel(factory = HistorialViewModel.Fabrica),
+) {
+    val estado by viewModel.estado.collectAsStateWithLifecycle()
+    HistorialScreen(estado = estado, onAtras = onAtras, onPeriodo = viewModel::elegirPeriodo)
+}
+
+@Composable
+fun HistorialScreen(estado: HistorialUiState, onAtras: () -> Unit, onPeriodo: (PeriodoHistorial) -> Unit) {
     val cs = MaterialTheme.colorScheme
-    var periodo by rememberSaveable { mutableStateOf("Esta semana") }
-    val hoy = fechaDeHoy()
-    val desde = when (periodo) {
-        "Esta semana" -> lunesDe(hoy)
-        "Este mes" -> hoy.withDayOfMonth(1)
-        else -> null
-    }
-    val grupos = Repositorio.historial.filter { desde == null || it.fecha >= desde }.groupBy { it.fecha }
 
     Scaffold(
         containerColor = Color.Transparent,
@@ -65,16 +60,16 @@ fun HistorialScreen(onAtras: () -> Unit) {
         LazyColumn(Modifier.padding(padding).fillMaxSize()) {
             item {
                 Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Esta semana", "Este mes", "Todo").forEach { opcion ->
+                    PeriodoHistorial.entries.forEach { opcion ->
                         FilterChip(
-                            selected = periodo == opcion,
-                            onClick = { periodo = opcion },
-                            label = { Text(opcion) },
+                            selected = estado.periodo == opcion,
+                            onClick = { onPeriodo(opcion) },
+                            label = { Text(opcion.texto) },
                         )
                     }
                 }
             }
-            if (grupos.isEmpty()) {
+            if (estado.dias.isEmpty()) {
                 item {
                     Text(
                         "Aún no hay tareas completadas en este periodo.",
@@ -84,16 +79,16 @@ fun HistorialScreen(onAtras: () -> Unit) {
                     )
                 }
             }
-            grupos.forEach { (fecha, lista) ->
+            estado.dias.forEach { dia ->
                 item {
                     Text(
-                        etiquetaDia(fecha, hoy = hoy),
+                        dia.etiqueta,
                         style = MaterialTheme.typography.titleSmall,
                         color = cs.primary,
                         modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp),
                     )
                 }
-                items(lista) { completada -> FilaCompletada(completada) }
+                items(dia.completadas) { completada -> FilaCompletada(completada) }
             }
         }
     }
@@ -114,11 +109,10 @@ private fun FilaCompletada(c: Completada) {
                     .background(if (oscuro) ExitoContenedorOscuro else ExitoContenedor),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    Icons.Filled.Check,
-                    contentDescription = null,
-                    tint = if (oscuro) ExitoContenedor else EnExitoContenedor,
+                IconoTarea(
+                    c.icono,
                     modifier = Modifier.size(20.dp),
+                    tint = if (oscuro) ExitoContenedor else EnExitoContenedor,
                 )
             }
         },
@@ -134,10 +128,29 @@ private fun FilaCompletada(c: Completada) {
     )
 }
 
+private val angel = Persona("1", "Ángel Ruiz", "angel@correo.com")
+private val ruben = Persona("2", "Rubén Soto", "ruben@correo.com")
+
+private val estadoDeEjemplo = HistorialUiState(
+    dias = listOf(
+        DiaDeHistorial(
+            "Hoy · domingo 6",
+            listOf(
+                Completada("Barrer la sala", "Sala · Casa Nainari", listOf(angel), 10, LocalDate.of(2026, 12, 6), icono = "escoba"),
+                Completada("Lavar los trastes", "Cocina · Casa Nainari", listOf(angel, ruben), 10, LocalDate.of(2026, 12, 6), icono = "trastes"),
+            ),
+        ),
+        DiaDeHistorial(
+            "Ayer · sábado 5",
+            listOf(Completada("Sacar la basura", "Patio · Depa Obregón", listOf(ruben), 10, LocalDate.of(2026, 12, 5), icono = "basura")),
+        ),
+    ),
+)
+
 @Preview(showBackground = true, widthDp = 360, heightDp = 800)
 @Composable
 private fun HistorialPreview() {
     HogareaTheme(oscuro = false, onCambiarTema = {}) {
-        FondoHogarea { HistorialScreen(onAtras = {}) }
+        FondoHogarea { HistorialScreen(estado = estadoDeEjemplo, onAtras = {}, onPeriodo = {}) }
     }
 }

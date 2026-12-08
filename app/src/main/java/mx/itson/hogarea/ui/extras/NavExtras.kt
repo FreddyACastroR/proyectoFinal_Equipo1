@@ -6,9 +6,9 @@ import androidx.navigation.compose.composable
 import mx.itson.hogarea.ui.navegacion.Rutas
 
 fun NavGraphBuilder.extras(nav: NavController) {
-    composable(Rutas.HISTORIAL) { HistorialScreen(onAtras = { nav.popBackStack() }) }
+    composable(Rutas.HISTORIAL) { HistorialRuta(onAtras = { nav.popBackStack() }) }
     composable(Rutas.PUNTOS) {
-        PuntosScreen(
+        PuntosRuta(
             onAtras = { nav.popBackStack() },
             onHistorial = { nav.navigate(Rutas.HISTORIAL) },
         )

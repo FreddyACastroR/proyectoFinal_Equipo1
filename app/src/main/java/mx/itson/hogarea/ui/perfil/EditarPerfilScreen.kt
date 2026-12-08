@@ -1,7 +1,6 @@
 package mx.itson.hogarea.ui.perfil
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,60 +11,71 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.material.icons.filled.Lock
-import mx.itson.hogarea.datos.Repositorio
-import mx.itson.hogarea.datos.Sesion
-import mx.itson.hogarea.datos.guardarPerfil
-import mx.itson.hogarea.ui.componentes.iconosHogar
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import mx.itson.hogarea.dominio.modelo.Persona
 import mx.itson.hogarea.ui.componentes.Avatar
 import mx.itson.hogarea.ui.componentes.BarraSuperior
 import mx.itson.hogarea.ui.componentes.CampoFecha
 import mx.itson.hogarea.ui.componentes.CampoSelector
-import java.time.LocalDate
+import mx.itson.hogarea.ui.componentes.iconosHogar
+import mx.itson.hogarea.ui.componentes.rememberMensajes
 import mx.itson.hogarea.ui.theme.FondoHogarea
 import mx.itson.hogarea.ui.theme.HogareaTheme
+import java.time.LocalDate
 
 @Composable
-fun EditarPerfilScreen(onAtras: () -> Unit) {
+fun EditarPerfilRuta(
+    onAtras: () -> Unit,
+    viewModel: EditarPerfilViewModel = viewModel(factory = EditarPerfilViewModel.Fabrica),
+) {
+    val estado by viewModel.estado.collectAsStateWithLifecycle()
+    EditarPerfilScreen(
+        estado = estado,
+        onAtras = onAtras,
+        onNombre = viewModel::cambiarNombre,
+        onGenero = viewModel::cambiarGenero,
+        onNacimiento = viewModel::cambiarNacimiento,
+        onGuardar = { viewModel.guardar(onAtras) },
+        onMensajeVisto = viewModel::mensajeVisto,
+    )
+}
+
+@Composable
+fun EditarPerfilScreen(
+    estado: EditarPerfilUiState,
+    onAtras: () -> Unit,
+    onNombre: (String) -> Unit,
+    onGenero: (String) -> Unit,
+    onNacimiento: (LocalDate?) -> Unit,
+    onGuardar: () -> Unit,
+    onMensajeVisto: () -> Unit,
+) {
     val cs = MaterialTheme.colorScheme
-    val yo = Sesion.usuario
-    var nombre by rememberSaveable { mutableStateOf(yo.nombre) }
-    // Empieza con lo que está guardado en Room
-    var genero by rememberSaveable { mutableStateOf(yo.genero.ifBlank { "Prefiero no decir" }) }
-    var nacimiento by rememberSaveable { mutableStateOf<LocalDate?>(yo.nacimiento) }
+    val mensajes = rememberMensajes(estado.mensaje, onMensajeVisto)
 
     Scaffold(
         containerColor = Color.Transparent,
         topBar = { BarraSuperior("Editar perfil", onAtras = onAtras) },
+        snackbarHost = { SnackbarHost(mensajes) },
         bottomBar = {
             Row(
                 Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
@@ -73,13 +83,10 @@ fun EditarPerfilScreen(onAtras: () -> Unit) {
             ) {
                 OutlinedButton(onClick = onAtras, modifier = Modifier.weight(1f).height(48.dp)) { Text("Cancelar") }
                 Button(
-                    onClick = {
-                        guardarPerfil(nombre, genero, nacimiento)
-                        onAtras()
-                    },
-                    enabled = nombre.isNotBlank(),
+                    onClick = onGuardar,
+                    enabled = estado.puedeGuardar,
                     modifier = Modifier.weight(1f).height(48.dp),
-                ) { Text("Guardar cambios") }
+                ) { Text(if (estado.guardando) "Guardando…" else "Guardar cambios") }
             }
         },
     ) { padding ->
@@ -92,18 +99,18 @@ fun EditarPerfilScreen(onAtras: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Avatar(yo, tamano = 96.dp)
+                Avatar(estado.yo, tamano = 96.dp)
             }
             OutlinedTextField(
-                value = nombre,
-                onValueChange = { nombre = it },
+                value = estado.nombre,
+                onValueChange = onNombre,
                 label = { Text("Nombre completo") },
                 leadingIcon = { Icon(Icons.Filled.Person, contentDescription = null) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
-                value = yo.correo,
+                value = estado.yo.correo,
                 onValueChange = {},
                 enabled = false,
                 label = { Text("Correo electrónico") },
@@ -112,25 +119,31 @@ fun EditarPerfilScreen(onAtras: () -> Unit) {
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
-            // Uno debajo del otro: lado a lado, la fecha completa no cabe en un celular de 360 dp
             CampoSelector(
                 etiqueta = "Género",
-                valor = genero,
+                valor = estado.genero,
                 opciones = listOf("Femenino", "Masculino", "Otro", "Prefiero no decir"),
-                onElegir = { genero = it },
+                onElegir = onGenero,
                 modifier = Modifier.fillMaxWidth(),
             )
-            CampoFecha("Nacimiento", nacimiento, { nacimiento = it }, Modifier.fillMaxWidth())
+            CampoFecha(
+                etiqueta = "Nacimiento",
+                fecha = estado.nacimiento,
+                onElegir = onNacimiento,
+                modifier = Modifier.fillMaxWidth(),
+                minimo = estado.nacimientoMasAntiguo,
+                maximo = estado.hoy,
+                error = estado.errorNacimiento,
+            )
             Text(
-                "Mi rol en cada hogar",
+                "Mi parentesco en cada hogar",
                 style = MaterialTheme.typography.titleSmall,
                 color = cs.primary,
                 modifier = Modifier.padding(top = 8.dp),
             )
-            // 5.2 · El rol se ve, pero aquí ya no se edita: lo cambia quien administra cada hogar
-            Repositorio.hogares.forEach { hogar ->
+            estado.hogares.forEach { hogar ->
                 OutlinedTextField(
-                    value = Repositorio.rolDe(hogar, yo),
+                    value = hogar.parentesco,
                     onValueChange = {},
                     readOnly = true,
                     label = { Text(hogar.nombre) },
@@ -141,7 +154,7 @@ fun EditarPerfilScreen(onAtras: () -> Unit) {
                 )
             }
             Text(
-                "Tu rol lo asigna quien administra cada hogar, desde el detalle de miembro.",
+                "Tu parentesco se cambia en cada hogar, desde el detalle de miembro.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = cs.onSurfaceVariant,
             )
@@ -153,6 +166,25 @@ fun EditarPerfilScreen(onAtras: () -> Unit) {
 @Composable
 private fun EditarPerfilPreview() {
     HogareaTheme(oscuro = false, onCambiarTema = {}) {
-        FondoHogarea { EditarPerfilScreen(onAtras = {}) }
+        FondoHogarea {
+            EditarPerfilScreen(
+                estado = EditarPerfilUiState(
+                    yo = Persona("1", "Ángel Ruiz", "angel@correo.com"),
+                    nombre = "Ángel Ruiz",
+                    genero = "Masculino",
+                    nacimiento = LocalDate.of(2004, 5, 12),
+                    hogares = listOf(
+                        HogarDePerfil("a", "Casa Nainari", icono = 0, color = 0, parentesco = "Hijo", soyAdmin = true),
+                        HogarDePerfil("b", "Depa Obregón", icono = 1, color = 2, parentesco = "Sin parentesco", soyAdmin = false),
+                    ),
+                ),
+                onAtras = {},
+                onNombre = {},
+                onGenero = {},
+                onNacimiento = {},
+                onGuardar = {},
+                onMensajeVisto = {},
+            )
+        }
     }
 }

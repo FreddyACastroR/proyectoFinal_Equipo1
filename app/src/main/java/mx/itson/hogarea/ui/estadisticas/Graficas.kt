@@ -32,20 +32,27 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import mx.itson.hogarea.dominio.modelo.Persona
-import mx.itson.hogarea.datos.Repositorio
 import mx.itson.hogarea.ui.componentes.Avatar
+import mx.itson.hogarea.ui.componentes.ordenDe
 import mx.itson.hogarea.ui.theme.HogareaTheme
 import mx.itson.hogarea.ui.theme.LocalTema
 import mx.itson.hogarea.ui.theme.coloresGrafica
 import mx.itson.hogarea.ui.theme.coloresGraficaOscuro
 import kotlin.math.roundToInt
 
+private val datosDeEjemplo = listOf(
+    Persona("1", "Ángel Ruiz", "angel@correo.com") to 12,
+    Persona("2", "Rubén Soto", "ruben@correo.com") to 9,
+    Persona("3", "André Luna", "andre@correo.com") to 6,
+    Persona("4", "Freddy Castro", "freddy@correo.com") to 3,
+)
+
 private fun cuantas(cantidad: Int): String = if (cantidad == 1) "1 completada" else "$cantidad completadas"
 
 @Composable
 internal fun colorDe(persona: Persona): Color {
     val paleta = if (LocalTema.current.oscuro) coloresGraficaOscuro else coloresGrafica
-    return paleta[persona.id.hashCode().mod(paleta.size)]
+    return paleta[ordenDe(persona).mod(paleta.size)]
 }
 
 @Composable
@@ -188,7 +195,7 @@ internal fun BarrasPorSemana(datos: List<Pair<String, Int>>) {
 @Composable
 private fun GraficasPreview() {
     HogareaTheme(oscuro = false, onCambiarTema = {}) {
-        val datos = Repositorio.usuarios.mapIndexed { i, persona -> persona to (4 - i) * 3 }
+        val datos = datosDeEjemplo
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             TarjetaGrafica("Tareas completadas por miembro", "Diciembre 2026") { BarrasPorMiembro(datos) }
             TarjetaGrafica("Reparto de tareas en el hogar", null) { BarraReparto(datos) }
@@ -201,7 +208,7 @@ private fun GraficasPreview() {
 @Composable
 private fun GraficasOscuroPreview() {
     HogareaTheme(oscuro = true, onCambiarTema = {}) {
-        val datos = Repositorio.usuarios.mapIndexed { i, persona -> persona to (4 - i) * 3 }
+        val datos = datosDeEjemplo
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             TarjetaGrafica("Tareas completadas por miembro", "Diciembre 2026") { BarrasPorMiembro(datos) }
             TarjetaGrafica("Reparto de tareas en el hogar", null) { BarraReparto(datos) }

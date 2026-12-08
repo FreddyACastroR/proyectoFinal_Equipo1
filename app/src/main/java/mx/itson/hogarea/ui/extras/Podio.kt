@@ -27,7 +27,6 @@ import mx.itson.hogarea.ui.theme.OroOscuro
 import mx.itson.hogarea.ui.theme.Plata
 import mx.itson.hogarea.ui.theme.PlataOscuro
 
-// Los tres primeros lugares con su trofeo. El primero va al centro y más alto.
 @Composable
 fun Podio(lugares: List<Pair<Persona, Int>>, modifier: Modifier = Modifier) {
     val oscuro = LocalTema.current.oscuro
@@ -36,7 +35,6 @@ fun Podio(lugares: List<Pair<Persona, Int>>, modifier: Modifier = Modifier) {
         if (oscuro) PlataOscuro else Plata,
         if (oscuro) BronceOscuro else Bronce,
     )
-    // Orden en pantalla: segundo, primero, tercero
     val orden = listOf(1, 0, 2).filter { it < lugares.size }
     Card(
         modifier.fillMaxWidth(),
@@ -57,7 +55,7 @@ fun Podio(lugares: List<Pair<Persona, Int>>, modifier: Modifier = Modifier) {
                         modifier = Modifier.size(if (lugar == 0) 48.dp else 36.dp),
                     )
                     Avatar(persona, tamano = if (lugar == 0) 56.dp else 44.dp)
-                    Text(persona.nombre.substringBefore(" "), style = MaterialTheme.typography.titleSmall)
+                    Text(persona.corto, style = MaterialTheme.typography.titleSmall)
                     Text(
                         "$puntos pts",
                         style = MaterialTheme.typography.bodyMedium,
